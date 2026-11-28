@@ -1702,6 +1702,19 @@ describe('idempotência das operações de estoque', () => {
   const corpo = { tamanho: '42', quantidade: 10, caNumero: '38271', caValidade: '2027-01-31' };
   const loteCriado = (loteId) => resposta(201, { status: 'ok', repetida: false, operacao: { id: '1', tipo: 'ENTRADA', loteId }, lote: { loteId, tamanho: '42', saldo: 10 } });
 
+  test('assinatura mantém os bytes da ordem UTF-16 e a mesma chave para corpo reordenado', () => {
+    const M = carregarMateriais();
+    const primeiro = { 'á': 1, a: 2, '10': 3, '2': 4 };
+    const reordenado = { a: 2, 'á': 1, '2': 4, '10': 3 };
+    const ouro = '["77",[["10",3],["2",4],["a",2],["á",1]]]';
+    assert.equal(M.idempotencia.assinatura(77, primeiro), ouro);
+    assert.equal(M.idempotencia.assinatura(77, reordenado), ouro);
+    let proxima = 0;
+    const op = M.idempotencia.criar(() => `chave-${++proxima}`);
+    assert.equal(op.chave(77, primeiro), op.chave(77, reordenado));
+    assert.equal(proxima, 1);
+  });
+
   test('a mesma operação usa a mesma chave até o sucesso; conteúdo ou alvo novo, chave nova; depois do sucesso, chave nova', () => {
     let n = 0;
     const op = carregarMateriais().idempotencia.criar(() => `chave-${n += 1}`);

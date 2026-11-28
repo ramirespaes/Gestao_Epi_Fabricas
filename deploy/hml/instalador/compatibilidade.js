@@ -25,6 +25,7 @@ class ErroCompatibilidade extends Error {
 
 const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const semSql = (nome) => nome.replace(/\.sql$/, '');
+const compararUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // Texto sem conteúdo visível (inclui espaços Unicode e caracteres de largura zero).
 const emBranco = (s) => typeof s !== 'string' || /^[\s­​-‍⁠﻿]*$/.test(s);
 
@@ -72,8 +73,8 @@ function avaliarCompatibilidade({ acao, release, observado, agora = Date.now(), 
   const avisos = [];
   const doCodigo = new Set(release.migrations.map((m) => semSql(m.nome)));
   const doBanco = new Set(observado.migrations.map(semSql));
-  const aFrente = [...doBanco].filter((n) => !doCodigo.has(n)).sort();
-  const pendentes = [...doCodigo].filter((n) => !doBanco.has(n)).sort();
+  const aFrente = [...doBanco].filter((n) => !doCodigo.has(n)).sort(compararUtf16);
+  const pendentes = [...doCodigo].filter((n) => !doBanco.has(n)).sort(compararUtf16);
   if (aFrente.length > 0) {
     bloqueios.push({ codigo: 'BANCO_A_FRENTE_DO_CODIGO', mensagem: `o banco tem migration(s) que esta release não possui: ${listaCurta(aFrente)}; voltar o código sem restaurar o banco é bloqueado` });
   }
