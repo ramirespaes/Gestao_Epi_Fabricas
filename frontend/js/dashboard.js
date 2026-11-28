@@ -33,7 +33,20 @@
   };
 
   function inteiroNaoNegativo(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v >= 0; }
-  function milhar(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  // Mesmo resultado de String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') em tempo linear: ponto antes de cada dígito
+  // precedido de letra, dígito ou _ cuja sequência de dígitos até o fim tenha tamanho múltiplo de 3.
+  function milhar(n) {
+    var s = String(n);
+    var digitos = [];
+    var seguidos = 0;
+    for (var i = s.length - 1; i >= 0; i -= 1) { seguidos = /\d/.test(s.charAt(i)) ? seguidos + 1 : 0; digitos[i] = seguidos; }
+    var saida = '';
+    for (var p = 0; p < s.length; p += 1) {
+      if (p > 0 && digitos[p] > 0 && digitos[p] % 3 === 0 && /\w/.test(s.charAt(p - 1))) saida += '.';
+      saida += s.charAt(p);
+    }
+    return saida;
+  }
 
   var TRACO = '—';
   var SEM_PERMISSAO = { valor: TRACO, meta: 'sem permissão' };

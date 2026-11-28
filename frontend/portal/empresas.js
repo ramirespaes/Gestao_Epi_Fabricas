@@ -113,11 +113,15 @@
     if (saindo) return;
     habilitarSaida(false);
     avisarSaida('');
-    Promise.resolve().then(function () { return Portal.acoes.sairCompletamente(); }).then(function (r) { return !!(r && r.ok === true); }, function () { return false; }).then(function (confirmada) {
-      if (confirmada) { ir('login'); return; }
+    // Falha depois da resposta (ex.: a navegação) segue o caminho da saída não confirmada: botão de volta e aviso.
+    var naoConfirmada = function () {
       habilitarSaida(true);
       avisarSaida(SAIDA_NAO_CONFIRMADA);
-    });
+    };
+    Promise.resolve().then(function () { return Portal.acoes.sairCompletamente(); }).then(function (r) { return !!(r && r.ok === true); }, function () { return false; }).then(function (confirmada) {
+      if (confirmada) { ir('login'); return; }
+      naoConfirmada();
+    }).catch(naoConfirmada);
   });
 
   carregar();

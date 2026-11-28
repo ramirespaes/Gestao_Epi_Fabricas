@@ -38,7 +38,16 @@
   var EMAILS = ['email', 'emailSst', 'emailAlmoxarifado', 'representanteEmail', 'financeiroEmail'];
   var SITUACOES_IE = ['CONTRIBUINTE', 'ISENTO', 'NAO_CONTRIBUINTE'];
   var PROTEGIDOS = ['razaoSocial', 'cnpj', 'nome'];
-  var EMAIL_FORMATO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  // Mesmo resultado de /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/ sem retrocesso: um só @, sem espaço, local não vazio e um ponto
+  // no domínio com algo antes e ao menos dois caracteres depois.
+  function formatoDeEmail(v) {
+    var arroba = v.indexOf('@');
+    if (arroba < 1 || arroba !== v.lastIndexOf('@') || /\s/.test(v)) return false;
+    var dominio = v.slice(arroba + 1);
+    var ponto = dominio.indexOf('.', 1);
+    return ponto !== -1 && ponto < dominio.length - 2;
+  }
 
   var TEXTOS = {
     CARREGANDO: 'Carregando os dados da empresa…',
@@ -164,7 +173,7 @@
         var v = normalizar(c, valores ? valores[c] : '');
         if (v === null) return;
         if (comprimento(v) > TAMANHO[c]) { erros[c] = MSG.tamanho(TAMANHO[c]); return; }
-        if (EMAILS.indexOf(c) !== -1 && !EMAIL_FORMATO.test(v)) erros[c] = MSG.email;
+        if (EMAILS.indexOf(c) !== -1 && !formatoDeEmail(v)) erros[c] = MSG.email;
         else if (c === 'uf' && !/^[A-Z]{2}$/.test(v)) erros[c] = MSG.uf;
         else if (c === 'cep' && !/^[0-9]{8}$/.test(v)) erros[c] = MSG.cep;
         else if (c === 'situacaoInscricaoEstadual' && SITUACOES_IE.indexOf(v) === -1) erros[c] = MSG.situacao;
