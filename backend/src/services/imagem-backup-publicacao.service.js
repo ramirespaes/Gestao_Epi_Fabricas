@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -142,7 +145,7 @@ async function percorrer(ops, raiz) {
       else invalida = true;
     }
   }
-  return { arquivos: arquivos.sort(), diretorios: diretorios.sort(), invalida };
+  return { arquivos: arquivos.sort(porCodigoUtf16), diretorios: diretorios.sort(porCodigoUtf16), invalida };
 }
 
 function criarServicoDePacote(opcoes = {}) {

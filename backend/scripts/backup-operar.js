@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const fs = require('node:fs');
 const path = require('node:path');
 const { verificarAmbiente } = require('../src/services/backup-ambiente-verificacao.service');
@@ -164,7 +167,7 @@ function fatosDoProcesso() {
 function linhaDeBloqueio(i, relogio) {
   const destinoLocal = i.acao === 'VERIFICACAO_DESTINO' ? 'NAO_APLICA' : DESTINOS_AUTORIZADOS[i.ambiente].some((d) => DEDICADO[i.acao].test(d.id)) ? 'AUTORIZADO' : 'NAO_AUTORIZADO';
   const politica = Pol.avaliarPortoes({ modo: i.modo, acao: i.acao, ambiente: i.ambiente, destinoId: i.destino, confirmacao: i.confirmo, fatos: { ...fatosDoProcesso(), destinoLocal } });
-  const bloqueios = [...new Set([...politica.bloqueios, 'LIGACAO_OPERACIONAL_AUSENTE'])].sort();
+  const bloqueios = [...new Set([...politica.bloqueios, 'LIGACAO_OPERACIONAL_AUSENTE'])].sort(porCodigoUtf16);
   const ev = Ev.criarEvidencia({ modo: i.modo, acao: i.acao, ambiente: i.ambiente, destinoId: i.destino, relogio });
   return ev.encerrar({ estado: 'BLOQUEADO', codigo: bloqueios[0], falhouEm: 'GATE', bloqueios }).linha;
 }

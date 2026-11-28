@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 
 /**
@@ -101,6 +104,6 @@ function linhaDeEvidencia(resultado, contexto) {
   return Object.freeze({ linha: `${JSON.stringify(canonico({ ...corpo, sha256 }))}\n`, sha256 });
 }
 /** Chaves ordenadas em todos os níveis (um replacer em array omitiria as chaves dos objetos aninhados). */
-function canonico(v) { return Array.isArray(v) ? v.map(canonico) : ehObjeto(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonico(v[k])])) : v; }
+function canonico(v) { return Array.isArray(v) ? v.map(canonico) : ehObjeto(v) ? Object.fromEntries(Object.keys(v).sort(porCodigoUtf16).map((k) => [k, canonico(v[k])])) : v; }
 
 module.exports = { PASSOS, CLASSES, planejarEnsaioDeDR, avaliarEnsaioDeDR, linhaDeEvidencia };

@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const regras = require('./backup-fontes-regras.service');
 
 /**
@@ -161,7 +164,7 @@ const NOMES_QUE_NAO_SAO_RAIZ = Object.freeze([
 
 const DECISOES_DO_P0 = Object.freeze({
   'P0-CF-1': Object.freeze({ fonteId: 'janela-escrita', classe: 'EFEMERA', documento: DOCUMENTO_DO_P0, secao: '10' }),
-  'P0-CF-2': Object.freeze({ fonteIds: Object.freeze(FONTES.filter((f) => f.decisaoRef === 'P0-CF-2').map((f) => f.id).sort()), classe: 'EXCLUIDA', documento: DOCUMENTO_DO_P0, secao: '7 e 10' }),
+  'P0-CF-2': Object.freeze({ fonteIds: Object.freeze(FONTES.filter((f) => f.decisaoRef === 'P0-CF-2').map((f) => f.id).sort(porCodigoUtf16)), classe: 'EXCLUIDA', documento: DOCUMENTO_DO_P0, secao: '7 e 10' }),
   'P0-CF-3': Object.freeze({ fonteId: 'imagens', estadoInicial: 'IMPLEMENTADA_NAO_COMPROVADA', documento: DOCUMENTO_DO_P0, secao: '10' }),
 });
 

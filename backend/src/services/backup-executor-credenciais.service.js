@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 /**
  * D-ORF-6, L1 (Bloco A): CONTRATO DE CREDENCIAIS POR PAPEL para as portas AWS do executor. Este módulo NÃO lê arquivo, ambiente nem rede e não conhece a AWS: ele só valida, separa por papel e
  * entrega, no formato que as portas pedem (`credenciais` = função assíncrona), o que um FORNECEDOR injetado devolve. A fonte real das credenciais (arquivo, STS, Roles Anywhere) é decisão H9-a e
@@ -91,7 +94,7 @@ function criarConjuntoDeCredenciais(opcoes) {
   if (new Set(informados.map((k) => fornecedores[k])).size !== informados.length) throw erro('CONFIGURACAO_INVALIDA');
   const provedores = {};
   for (const p of informados) provedores[p] = criarProvedorDeCredenciais({ papel: p, fornecedor: fornecedores[p], relogio, ...(margemMs === undefined ? {} : { margemMs }) });
-  const papeis = Object.freeze([...informados].sort());
+  const papeis = Object.freeze([...informados].sort(porCodigoUtf16));
   const credenciais = (papel) => {
     if (typeof papel !== 'string' || !Object.hasOwn(provedores, papel)) throw erro('CONFIGURACAO_INVALIDA');
     return provedores[papel];

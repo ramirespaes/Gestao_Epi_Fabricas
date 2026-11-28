@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const { listarPadrao, listarEmpresa } = require('../repositories/imagem-verificacao.repository');
 const { planejarArquivos } = require('./imagem-backup-plano.service');
 const { criarCopiaDeImagens } = require('./imagem-backup-copia.service');
@@ -126,7 +129,7 @@ const FISCALIZACAO = Object.freeze({
 });
 
 const ADAPTADORES = Object.freeze({ [IMAGENS.id]: IMAGENS, [FISCALIZACAO.id]: FISCALIZACAO });
-const IDS = Object.freeze(Object.keys(ADAPTADORES).sort());
+const IDS = Object.freeze(Object.keys(ADAPTADORES).sort(porCodigoUtf16));
 
 /** O adaptador só é entregue se o catálogo registrar a fonte como ARQUIVOS PROTEGIDA com o MESMO formato de chave (comportamento identificado, R-6.2/R-6.3). */
 function obterAdaptador(fonteId, catalogo) {

@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 
 /**
@@ -125,7 +128,7 @@ function pontoDeRecuperacao(entrada) {
     if (!ehObjeto(l) || typeof l.fonteId !== 'string') throw invalido('LEITURA');
     if (l.snapshotId !== snapshotId || !ehObjeto(l.banco) || l.banco.nome !== banco.nome || l.banco.oid !== banco.oid) divergentes.push(l.fonteId);
   }
-  return Object.freeze({ unico: divergentes.length === 0, snapshotId, fontes: Object.freeze(leituras.map((l) => l.fonteId).sort()), divergentes: Object.freeze(divergentes.sort()), motivo: divergentes.length === 0 ? null : 'PONTO_DE_RECUPERACAO_DIVERGENTE' });
+  return Object.freeze({ unico: divergentes.length === 0, snapshotId, fontes: Object.freeze(leituras.map((l) => l.fonteId).sort(porCodigoUtf16)), divergentes: Object.freeze(divergentes.sort(porCodigoUtf16)), motivo: divergentes.length === 0 ? null : 'PONTO_DE_RECUPERACAO_DIVERGENTE' });
 }
 
 const PASSOS = Object.freeze(['DESTINO_NOVO', 'VERIFICACOES_8_7', 'BANCO_E_ESQUEMA', 'VERIFICADOR_POR_FONTE', 'RESULTADO']);
@@ -161,7 +164,7 @@ function avaliarRestauracao(entrada) {
   }
   if (esquema.relacao !== 'IGUAL') { classe = 'INCONSISTENTE'; motivos.push(`ESQUEMA_${esquema.relacao}`); }
   if (!ordem.completa) { if (classe === 'INTEGRO') classe = 'INCOMPLETO'; motivos.push('ORDEM_NAO_CONCLUIDA'); }
-  return Object.freeze({ classe, motivos: Object.freeze(motivos.sort()), recuperavelEmProducao: false, restauracaoReal: false });
+  return Object.freeze({ classe, motivos: Object.freeze(motivos.sort(porCodigoUtf16)), recuperavelEmProducao: false, restauracaoReal: false });
 }
 
 module.exports = { MATRIZ_DE_FALHAS, DIVERGENCIA_PARA_FALHA, CLASSES, PASSOS, classificarDivergencia, conciliarFonte, pontoDeRecuperacao, criarOrdemDeRestauracao, avaliarRestauracao };

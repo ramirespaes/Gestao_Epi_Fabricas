@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const path = require('node:path');
 
@@ -354,7 +357,7 @@ function normalizarContexto(contexto) {
 
 function avaliarCobertura(catalogo, contexto) {
   const motivos = new Set();
-  const fim = (teto) => congelar({ teto, motivos: [...motivos].sort() });
+  const fim = (teto) => congelar({ teto, motivos: [...motivos].sort(porCodigoUtf16) });
   if (!validarCatalogo(catalogo).valido) {
     motivos.add('CATALOGO_INVALIDO');
     return fim('NAO_COMPROVADA');
@@ -400,18 +403,18 @@ const canonico = (valor) => {
   }
   if (typeof valor === 'string') return JSON.stringify(valor);
   if (Array.isArray(valor)) return `[${valor.map(canonico).join(',')}]`;
-  if (ehObjeto(valor)) return `{${Object.keys(valor).sort().map((k) => `${JSON.stringify(k)}:${canonico(valor[k])}`).join(',')}}`;
+  if (ehObjeto(valor)) return `{${Object.keys(valor).sort(porCodigoUtf16).map((k) => `${JSON.stringify(k)}:${canonico(valor[k])}`).join(',')}}`;
   throw erro('VALOR_NAO_SERIALIZAVEL', 'valor não serializável');
 };
 
-const referenciasOrdenadas = (referencias) => [...referencias].sort(porTabela).map((r) => ({ tabela: r.tabela, colunas: [...r.colunas].sort() }));
+const referenciasOrdenadas = (referencias) => [...referencias].sort(porTabela).map((r) => ({ tabela: r.tabela, colunas: [...r.colunas].sort(porCodigoUtf16) }));
 
 function serializarCatalogo(catalogo) {
   exigirValido(catalogo);
   const fontes = [...catalogo.fontes].sort(porId).map((f) => ({
     ...structuredClone(f),
     referencias: referenciasOrdenadas(f.referencias),
-    promocao: f.promocao === null ? null : { ...f.promocao, evidencias: [...f.promocao.evidencias].sort() },
+    promocao: f.promocao === null ? null : { ...f.promocao, evidencias: [...f.promocao.evidencias].sort(porCodigoUtf16) },
   }));
   return canonico({ versao: catalogo.versao, fontes });
 }
