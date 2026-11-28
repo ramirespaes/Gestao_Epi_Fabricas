@@ -8,6 +8,7 @@ const { verificarPublicacao } = require('../verificacao/verificar-publicacao');
 const { criarS3 } = require('./s3');
 const P = require('./protocolo');
 const igual = (a, b) => a.rotulo === b.rotulo && a.commit === b.commit;
+const compararUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 function saudavel(s) {
   P.exigir(s && s.instalado === true && s.integro === true && s.consistente === true && s.garantiaContraCorrida === true && N.SHA_COMPLETO.test(s.commit) && N.ROTULO.test(s.rotulo), 'BASELINE_NAO_COMPROVADA');
   return s;
@@ -60,7 +61,7 @@ async function aplicar({ pedido, releaseDir, deps, agora = Date.now }) {
 function validarConfiguracao(cfg) {
   P.exigir(cfg && cfg.habilitado === true && cfg.isolamentoRevisado === 'RAIZES_EXCLUSIVAS_HOMOLOGACAO_SEM_INSTITUCIONAL', 'AGENTE_DESABILITADO');
   const instalador = N.validarConfig(cfg.instalador);
-  P.exigir(Object.keys(instalador.componentes).sort().join(',') === 'painel,portal' && P.COMPONENTES.every(c => instalador.componentes[c].tipo === 'estatico'), 'ESCOPO_INVALIDO');
+  P.exigir(Object.keys(instalador.componentes).sort(compararUtf16).join(',') === 'painel,portal' && P.COMPONENTES.every(c => instalador.componentes[c].tipo === 'estatico'), 'ESCOPO_INVALIDO');
   P.exigir(Array.isArray(cfg.raizesProtegidas) && cfg.raizesProtegidas.length > 0 && cfg.raizesProtegidas.every(p => path.isAbsolute(p)), 'RAIZES_PROTEGIDAS_OBRIGATORIAS');
   const protegidas = cfg.raizesProtegidas.map(p => fs.realpathSync(p));
   const estado = fs.realpathSync(cfg.estadoDir);
