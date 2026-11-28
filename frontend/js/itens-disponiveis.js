@@ -238,7 +238,7 @@
     exigeNovoLogin: function (r) { return !!r && r.status === 401; },
     erroExportacao: function (r) {
       if (r && r.motivo === 'LIMITE_EXPORTACAO') {
-        return 'A exportação teria ' + milhar(r.total) + ' itens, acima do limite de ' + milhar(r.limite)
+        return 'A exportação teria ' + paginaBase().milhar(r.total) + ' itens, acima do limite de ' + paginaBase().milhar(r.limite)
           + '. Nenhum arquivo foi gerado. Restrinja os filtros (categoria, tipo, tamanho, situação ou validade do CA) e exporte novamente.';
       }
       if (r && r.motivo === 'EXPORTACAO_INCOMPLETA') {
@@ -247,19 +247,11 @@
       return mensagens.erroConsulta(r);
     },
   };
-  // Mesmo resultado de String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') em tempo linear: ponto antes de cada dígito
-  // precedido de letra, dígito ou _ cuja sequência de dígitos até o fim tenha tamanho múltiplo de 3.
-  function milhar(n) {
-    var s = String(n);
-    var digitos = [];
-    var seguidos = 0;
-    for (var i = s.length - 1; i >= 0; i -= 1) { seguidos = /\d/.test(s.charAt(i)) ? seguidos + 1 : 0; digitos[i] = seguidos; }
-    var saida = '';
-    for (var p = 0; p < s.length; p += 1) {
-      if (p > 0 && digitos[p] > 0 && digitos[p] % 3 === 0 && /\w/.test(s.charAt(p - 1))) saida += '.';
-      saida += s.charAt(p);
-    }
-    return saida;
+  // Separador de milhar único (js/pagina-base.js, carregado antes nas páginas); em Node os testes o carregam pelo require.
+  function paginaBase() {
+    if (global.EpiPaginaBase) return global.EpiPaginaBase;
+    if (typeof module !== 'undefined' && module.exports) return require('./pagina-base'); // eslint-disable-line global-require
+    throw new Error('EpiPaginaBase não carregado: inclua js/pagina-base.js antes de js/itens-disponiveis.js');
   }
 
   // ─── CSV ───────────────────────────────────────────────────────────

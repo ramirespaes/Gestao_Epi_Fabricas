@@ -33,19 +33,11 @@
   };
 
   function inteiroNaoNegativo(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v >= 0; }
-  // Mesmo resultado de String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') em tempo linear: ponto antes de cada dígito
-  // precedido de letra, dígito ou _ cuja sequência de dígitos até o fim tenha tamanho múltiplo de 3.
-  function milhar(n) {
-    var s = String(n);
-    var digitos = [];
-    var seguidos = 0;
-    for (var i = s.length - 1; i >= 0; i -= 1) { seguidos = /\d/.test(s.charAt(i)) ? seguidos + 1 : 0; digitos[i] = seguidos; }
-    var saida = '';
-    for (var p = 0; p < s.length; p += 1) {
-      if (p > 0 && digitos[p] > 0 && digitos[p] % 3 === 0 && /\w/.test(s.charAt(p - 1))) saida += '.';
-      saida += s.charAt(p);
-    }
-    return saida;
+  // Separador de milhar único (js/pagina-base.js, carregado antes nas páginas); em Node os testes o carregam pelo require.
+  function paginaBase() {
+    if (global.EpiPaginaBase) return global.EpiPaginaBase;
+    if (typeof module !== 'undefined' && module.exports) return require('./pagina-base'); // eslint-disable-line global-require
+    throw new Error('EpiPaginaBase não carregado: inclua js/pagina-base.js antes de js/dashboard.js');
   }
 
   var TRACO = '—';
@@ -56,7 +48,7 @@
   /** Um indicador simples: número só com permitido === true e valor inteiro >= 0. */
   function simples(ind, meta) {
     if (ind && ind.permitido === false) return SEM_PERMISSAO;
-    if (ind && ind.permitido === true && inteiroNaoNegativo(ind.valor)) return { valor: milhar(ind.valor), meta: meta };
+    if (ind && ind.permitido === true && inteiroNaoNegativo(ind.valor)) return { valor: paginaBase().milhar(ind.valor), meta: meta };
     return INDISPONIVEL;
   }
 

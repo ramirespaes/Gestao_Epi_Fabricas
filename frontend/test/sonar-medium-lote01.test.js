@@ -85,16 +85,26 @@ describe('S7773 — Number.* no lugar das formas globais', () => {
 describe('S8786 — expressões lineares, equivalentes às antigas', () => {
   const ADVERSARIO = 20000;
 
-  for (const rel of ['frontend/js/dashboard.js', 'frontend/js/itens-disponiveis.js']) {
-    test(`${rel}: milhar igual ao replace antigo e linear`, () => {
-      const { milhar } = funcoes(rel, ['milhar']);
-      const antigo = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      const entradas = [0, 7, 999, 1000, 12345, 1234567, 1e21, 123456789012345, -1234, 1234.5678, 'a123', '_1234', '-123', ...corpus('0123456789a_.- ', 3000, 14)];
-      for (const e of entradas) assert.equal(milhar(e), antigo(e), JSON.stringify(e));
-      // A expressão antiga é quadrática: 40 mil dígitos levam cerca de 800 ms (medido no Node 22).
-      emMenosDe(100, () => milhar('1'.repeat(ADVERSARIO * 2) + 'x'));
-    });
-  }
+  test('pagina-base.js: EpiPaginaBase.milhar igual ao replace antigo e linear', () => {
+    const { milhar } = require('../js/pagina-base');
+    const antigo = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const entradas = [0, 7, 999, 1000, 12345, 1234567, 1e21, 123456789012345, -1234, 1234.5678, 'a123', '_1234', '-123', ...corpus('0123456789a_.- ', 3000, 14)];
+    for (const e of entradas) assert.equal(milhar(e), antigo(e), JSON.stringify(e));
+    // A expressão antiga é quadrática: 40 mil dígitos levam cerca de 800 ms (medido no Node 22).
+    emMenosDe(100, () => milhar('1'.repeat(ADVERSARIO * 2) + 'x'));
+  });
+
+  test('milhar tem uma única implementação (pagina-base.js); dashboard e itens disponíveis a usam', () => {
+    const js = path.join(RAIZ_REPO, 'frontend', 'js');
+    const comMilhar = fs.readdirSync(js).filter((f) => f.endsWith('.js') && /function milhar\(/.test(ler(`frontend/js/${f}`)));
+    assert.deepEqual(comMilhar, ['pagina-base.js']);
+    for (const rel of ['frontend/js/dashboard.js', 'frontend/js/itens-disponiveis.js']) assert.match(ler(rel), /EpiPaginaBase/, rel);
+  });
+
+  test('itens disponíveis formata o aviso de exportação pelo milhar central em Node', () => {
+    const EpiItens = require('../js/itens-disponiveis');
+    assert.match(EpiItens.mensagens.erroExportacao({ motivo: 'LIMITE_EXPORTACAO', total: 1234567, limite: 50000 }), /teria 1\.234\.567 itens, acima do limite de 50\.000\./);
+  });
 
   test('configuracoes.js: iniciais remove marcação como o replace antigo e é linear', () => {
     const { semMarcacao } = funcoes('frontend/js/configuracoes.js', ['semMarcacao']);
