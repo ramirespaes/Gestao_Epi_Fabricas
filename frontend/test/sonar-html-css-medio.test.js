@@ -81,27 +81,97 @@ describe('L6 — campos com nome acessível', () => {
   }
 });
 
-describe('L7 — fundo do menu no celular sem onclick, fechado pelo script comum', () => {
+describe('L7 — fundo do menu no celular criado e fechado pelo script comum, sem marcação repetida', () => {
+  // PR #149: a linha do overlay ficava dentro do bloco de 20 linhas copiado nas 14 páginas (duplicação no código novo).
   for (const nome of PAGINAS_OVERLAY) {
-    test(`${nome}.html: overlay sem manipulador inline e pagina-base.js carregado`, () => {
+    test(`${nome}.html: sem overlay na marcação, com topbar e pagina-base.js depois dela`, () => {
       const html = ler(`pages/${nome}.html`);
-      assert.match(html, /<div class="mobile-overlay"><\/div>/);
-      assert.equal(/class="mobile-overlay"[^>]*onclick/.test(html), false);
-      assert.match(html, /<script src="\.\.\/js\/pagina-base\.js"><\/script>/);
+      assert.equal(html.includes('mobile-overlay'), false);
+      const topbar = html.indexOf('<div class="mobile-topbar">');
+      const script = html.indexOf('<script src="../js/pagina-base.js"></script>');
+      assert.ok(topbar > 0 && script > topbar);
     });
   }
 
-  function montar() {
+  for (const nome of ['funcionarios', 'materials', 'reports', 'config', 'support', 'lgpd', 'company-data']) {
+    test(`${nome}.html continua com o seu único overlay na marcação`, () => {
+      assert.equal((ler(`pages/${nome}.html`).match(/class="mobile-overlay"/g) || []).length, 1);
+    });
+  }
+
+  test('pagina-base.js cria o overlay sem HTML em texto', () => {
+    const js = ler('js/pagina-base.js');
+    assert.equal(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(js), false);
+    assert.match(js, /createElement\('div'\)/);
+  });
+
+  // DOM mínimo: body com a topbar e, opcionalmente, um overlay já presente na marcação.
+  function montar({ comTopbar = true, comOverlay = false, carregando = false } = {}) {
     const ouvintes = [];
     const classes = new Set(['mobile-menu-open']);
-    const body = { classList: { remove: (c) => classes.delete(c), toggle: (c) => (classes.has(c) ? classes.delete(c) : classes.add(c)), contains: (c) => classes.has(c) } };
-    const documento = { body, addEventListener: (tipo, fn) => ouvintes.push({ tipo, fn }) };
+    const filhos = [];
+    const novo = (cls) => {
+      const el = { className: cls, parentNode: null };
+      el.classList = { contains: (c) => el.className.split(' ').includes(c) };
+      return el;
+    };
+    const body = {
+      classList: { remove: (c) => classes.delete(c), toggle: (c) => (classes.has(c) ? classes.delete(c) : classes.add(c)), contains: (c) => classes.has(c) },
+      insertBefore: (el, ref) => { el.parentNode = body; filhos.splice(filhos.indexOf(ref), 0, el); return el; },
+    };
+    const anexar = (el) => { el.parentNode = body; filhos.push(el); };
+    if (comOverlay) anexar(novo('mobile-overlay'));
+    if (comTopbar) anexar(novo('mobile-topbar'));
+    anexar(novo('content'));
+    const documento = {
+      body,
+      readyState: carregando ? 'loading' : 'interactive',
+      addEventListener: (tipo, fn) => ouvintes.push({ tipo, fn }),
+      createElement: (tag) => { const el = novo(''); el.tagName = tag.toUpperCase(); return el; },
+      querySelector: (sel) => filhos.find((f) => f.classList.contains(sel.slice(1))) || null,
+    };
     const janela = { document: documento };
     vm.runInNewContext(ler('js/pagina-base.js'), { window: janela, globalThis: janela });
     const elemento = (cls) => ({ classList: { contains: (c) => c === cls } });
     const clicar = (alvo) => ouvintes.filter((o) => o.tipo === 'click').forEach((o) => o.fn({ target: alvo }));
-    return { janela, ouvintes, classes, elemento, clicar };
+    const disparar = (tipo) => ouvintes.filter((o) => o.tipo === tipo).forEach((o) => o.fn({}));
+    const overlays = () => filhos.filter((f) => f.classList.contains('mobile-overlay'));
+    return { janela, ouvintes, classes, elemento, clicar, disparar, filhos, overlays };
   }
+
+  test('página com topbar e sem overlay: cria exatamente um DIV.mobile-overlay imediatamente antes da topbar', () => {
+    const m = montar();
+    assert.equal(m.overlays().length, 1);
+    assert.equal(m.overlays()[0].tagName, 'DIV');
+    assert.equal(m.overlays()[0].className, 'mobile-overlay');
+    assert.deepEqual(m.filhos.map((f) => f.className), ['mobile-overlay', 'mobile-topbar', 'content']);
+  });
+
+  test('o clique no overlay criado fecha o menu', () => {
+    const m = montar();
+    m.clicar(m.overlays()[0]);
+    assert.equal(m.classes.has('mobile-menu-open'), false);
+  });
+
+  test('página que já tem overlay na marcação não ganha um segundo', () => {
+    const m = montar({ comOverlay: true });
+    assert.equal(m.overlays().length, 1);
+    assert.deepEqual(m.filhos.map((f) => f.className), ['mobile-overlay', 'mobile-topbar', 'content']);
+  });
+
+  test('página sem topbar do celular não ganha overlay', () => {
+    const m = montar({ comTopbar: false });
+    assert.equal(m.overlays().length, 0);
+  });
+
+  test('documento ainda carregando: cria só no DOMContentLoaded, uma única vez', () => {
+    const m = montar({ carregando: true });
+    assert.equal(m.overlays().length, 0);
+    m.disparar('DOMContentLoaded');
+    assert.equal(m.overlays().length, 1);
+    m.disparar('DOMContentLoaded');
+    assert.equal(m.overlays().length, 1);
+  });
 
   test('clique no overlay fecha o menu; clique em outro elemento não altera o estado', () => {
     const m = montar();

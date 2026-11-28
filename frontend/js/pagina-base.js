@@ -67,6 +67,21 @@
     });
   }
 
+  // Páginas com topbar do celular e sem overlay na marcação recebem um, logo antes da topbar (lugar original).
+  function garantirOverlay(d) {
+    if (d.querySelector('.mobile-overlay')) return;
+    var topbar = d.querySelector('.mobile-topbar');
+    if (!topbar || !topbar.parentNode) return;
+    var overlay = d.createElement('div');
+    overlay.className = 'mobile-overlay';
+    topbar.parentNode.insertBefore(overlay, topbar);
+  }
+
+  if (doc && typeof doc.querySelector === 'function' && typeof doc.createElement === 'function') {
+    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { garantirOverlay(doc); });
+    else garantirOverlay(doc);
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = global.EpiPaginaBase;
   }
