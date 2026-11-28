@@ -93,7 +93,7 @@ function documentoDe(arquivoHtml) {
 }
 
 /** Executa o script da página num DOM mínimo; a navegação é registrada, não executada. */
-function pagina(script, { acoes } = {}) {
+function pagina(script, { acoes, navegacaoFalha = false } = {}) {
   const html = script.replace(/\.js$/, '.html');
   const documento = documentoDe(html);
   const navegacoes = [];
@@ -107,7 +107,10 @@ function pagina(script, { acoes } = {}) {
     location: {
       hostname: 'localhost', origin: 'http://localhost:5500', pathname: `/${html}`, search: '', hash: '',
       get href() { return navegacoes.length > 0 ? navegacoes[navegacoes.length - 1] : inicial; },
-      set href(destino) { navegacoes.push(String(destino)); },
+      set href(destino) {
+        if (navegacaoFalha) throw new Error('navegação recusada');
+        navegacoes.push(String(destino));
+      },
     },
     addEventListener(ev, fn) { (eventosJanela[ev] = eventosJanela[ev] || []).push(fn); },
   };
@@ -141,6 +144,20 @@ function pendente() {
   let liberar;
   const promessa = new Promise((r) => { liberar = r; });
   return { rota: () => promessa, liberar };
+}
+
+/** Rejeições sem tratamento durante `fn` (S9383): a corrente da saída precisa terminar tratada. */
+async function semRejeicaoSolta(fn) {
+  const soltas = [];
+  const ouvir = (r) => soltas.push(r);
+  process.on('unhandledRejection', ouvir);
+  try {
+    await fn();
+    await new Promise((r) => { setImmediate(r); });
+  } finally {
+    process.off('unhandledRejection', ouvir);
+  }
+  assert.deepEqual(soltas, [], 'nenhuma rejeição sem tratamento');
 }
 
 const AVISO_NAO_CONFIRMADA = /não foi possível confirmar a saída/i;
@@ -254,6 +271,19 @@ describe('Portal do Cliente — início (inicio.js): a saída só conclui com co
     assert.deepEqual(pg.navegacoes, ['empresas.html', 'index.html']);
   });
 
+  for (const acao of ACOES) {
+    test(`${acao.nome}: confirmada, mas a navegação falha — sem rejeição solta, avisa e reabilita os botões (S9383)`, async () => {
+      await semRejeicaoSolta(async () => {
+        servidor(rotasDoInicio({ [acao.rota]: () => resposta(200, { status: 'ok' }) }));
+        const pg = pagina('portal/inicio.js', { navegacaoFalha: true });
+        await pg.esperar();
+        assert.equal(pg.clicar(acao.botao), true);
+        await pg.esperar();
+        assertPaginaIntacta(pg, acao);
+      });
+    });
+  }
+
   test('BFCache: restaurada depois de uma saída confirmada e sessão encerrada, esconde os dados e vai ao login', async () => {
     let logado = true;
     const pg = await abrir(rotasDoInicio({
@@ -363,6 +393,15 @@ describe('Portal do Cliente — seleção de empresa (empresas.js): a saída só
     await pg.esperar();
     assert.deepEqual(pedidosDeSaida(), [SAIR_TUDO, SAIR_TUDO]);
     assert.deepEqual(pg.navegacoes, ['index.html']);
+  });
+
+  test('confirmada, mas a navegação falha — sem rejeição solta, avisa e reabilita o botão (S9383)', async () => {
+    await semRejeicaoSolta(async () => {
+      const pg = await abrir(rotasDaSelecao({ [SAIR_TUDO]: () => resposta(200, { status: 'ok' }) }), { navegacaoFalha: true });
+      assert.equal(pg.clicar('botao-sair'), true);
+      await pg.esperar();
+      assertSelecaoIntacta(pg);
+    });
   });
 
   test('BFCache: restaurada depois de uma saída confirmada, com sessão válida de novo, o Sair volta a funcionar', async () => {

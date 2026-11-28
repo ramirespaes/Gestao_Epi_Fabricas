@@ -238,7 +238,7 @@
     exigeNovoLogin: function (r) { return !!r && r.status === 401; },
     erroExportacao: function (r) {
       if (r && r.motivo === 'LIMITE_EXPORTACAO') {
-        return 'A exportação teria ' + milhar(r.total) + ' itens, acima do limite de ' + milhar(r.limite)
+        return 'A exportação teria ' + paginaBase().milhar(r.total) + ' itens, acima do limite de ' + paginaBase().milhar(r.limite)
           + '. Nenhum arquivo foi gerado. Restrinja os filtros (categoria, tipo, tamanho, situação ou validade do CA) e exporte novamente.';
       }
       if (r && r.motivo === 'EXPORTACAO_INCOMPLETA') {
@@ -247,7 +247,12 @@
       return mensagens.erroConsulta(r);
     },
   };
-  function milhar(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  // Separador de milhar único (js/pagina-base.js, carregado antes nas páginas); em Node os testes o carregam pelo require.
+  function paginaBase() {
+    if (global.EpiPaginaBase) return global.EpiPaginaBase;
+    if (typeof module !== 'undefined' && module.exports) return require('./pagina-base'); // eslint-disable-line global-require
+    throw new Error('EpiPaginaBase não carregado: inclua js/pagina-base.js antes de js/itens-disponiveis.js');
+  }
 
   // ─── CSV ───────────────────────────────────────────────────────────
   // Separador ";" (Excel pt-BR). Valores que começam com = + - @ (fórmulas)

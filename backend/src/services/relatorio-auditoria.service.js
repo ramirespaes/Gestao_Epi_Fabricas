@@ -43,8 +43,23 @@ function periodoDoLog({ de, ate }, hoje) {
 
 // ─── Origem (navegador e sistema derivados do User-Agent gravado) ───
 
+// Mesmo resultado de /\bVersion\/[\d.]+.*\bSafari\/\d/ em tempo linear: na mesma linha (o `.` não cruza quebra), um
+// "Safari/<dígito>" depois do primeiro "Version/<dígitos e pontos>"; o \b de Safari olha o caractere anterior da linha.
+const VERSAO = /\bVersion\/[\d.]+/;
+const SAFARI_DEPOIS = /\bSafari\/\d/g;
+const SAFARI = {
+  test(ua) {
+    // /.+/g separa as linhas pelos mesmos terminadores que o `.` da expressão antiga não atravessa.
+    return (ua.match(/.+/g) ?? []).some((linha) => {
+      const versao = VERSAO.exec(linha);
+      if (versao === null) return false;
+      SAFARI_DEPOIS.lastIndex = versao.index + versao[0].length;
+      return SAFARI_DEPOIS.test(linha);
+    });
+  },
+};
 const NAVEGADORES = [
-  ['Edge', /\bEdg(?:e|A|iOS)?\/\d/], ['Opera', /\bOPR\/\d/], ['Firefox', /\bFirefox\/\d/], ['Chrome', /\b(?:Chrome|CriOS)\/\d/], ['Safari', /\bVersion\/[\d.]+.*\bSafari\/\d/],
+  ['Edge', /\bEdg(?:e|A|iOS)?\/\d/], ['Opera', /\bOPR\/\d/], ['Firefox', /\bFirefox\/\d/], ['Chrome', /\b(?:Chrome|CriOS)\/\d/], ['Safari', SAFARI],
 ];
 const SISTEMAS = [
   ['Windows', /\bWindows NT\b/], ['Android', /\bAndroid\b/], ['iOS', /\b(?:iPhone|iPad|iPod)\b/], ['macOS', /\bMac OS X\b/], ['ChromeOS', /\bCrOS\b/], ['Linux', /\bLinux\b/],

@@ -164,7 +164,7 @@
   function data(valor) {
     if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(valor)) return TRACO;
     var instante = new Date(valor);
-    if (isNaN(instante.getTime())) return TRACO;
+    if (Number.isNaN(instante.getTime())) return TRACO;
     var p = {};
     FORMATO_DATA.formatToParts(instante).forEach(function (parte) { p[parte.type] = parte.value; });
     return p.day + '/' + p.month + '/' + p.year;

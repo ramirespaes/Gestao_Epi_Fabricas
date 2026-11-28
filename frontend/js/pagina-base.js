@@ -4,7 +4,7 @@
   /**
    * EpiPaginaBase — utilitários de página copiados de js/main.js (Bloco 9,
    * Etapa C, Parte C2, item 24 do planejamento): menu lateral no celular e
-   * aviso flutuante ("toast"). Nada além disso.
+   * aviso flutuante ("toast"), e o separador de milhar comum às páginas.
    *
    * Existe para que as páginas integradas ao backend real não carreguem
    * js/main.js (que traz o login simulado, o mock de estoque e as
@@ -46,10 +46,26 @@
     return t;
   }
 
+  // Mesmo resultado de String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') em tempo linear: ponto antes de cada dígito
+  // precedido de letra, dígito ou _ cuja sequência de dígitos até o fim tenha tamanho múltiplo de 3.
+  function milhar(n) {
+    var s = String(n);
+    var digitos = [];
+    var seguidos = 0;
+    for (var i = s.length - 1; i >= 0; i -= 1) { seguidos = /\d/.test(s.charAt(i)) ? seguidos + 1 : 0; digitos[i] = seguidos; }
+    var saida = '';
+    for (var p = 0; p < s.length; p += 1) {
+      if (p > 0 && digitos[p] > 0 && digitos[p] % 3 === 0 && /\w/.test(s.charAt(p - 1))) saida += '.';
+      saida += s.charAt(p);
+    }
+    return saida;
+  }
+
   global.EpiPaginaBase = {
     toggleSidebar: toggleSidebar,
     closeMobileMenu: closeMobileMenu,
     showToast: showToast,
+    milhar: milhar,
   };
 
   // Os mesmos nomes globais que o HTML original usa em onclick="...":

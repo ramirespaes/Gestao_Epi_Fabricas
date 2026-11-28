@@ -33,7 +33,12 @@
   };
 
   function inteiroNaoNegativo(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v >= 0; }
-  function milhar(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  // Separador de milhar único (js/pagina-base.js, carregado antes nas páginas); em Node os testes o carregam pelo require.
+  function paginaBase() {
+    if (global.EpiPaginaBase) return global.EpiPaginaBase;
+    if (typeof module !== 'undefined' && module.exports) return require('./pagina-base'); // eslint-disable-line global-require
+    throw new Error('EpiPaginaBase não carregado: inclua js/pagina-base.js antes de js/dashboard.js');
+  }
 
   var TRACO = '—';
   var SEM_PERMISSAO = { valor: TRACO, meta: 'sem permissão' };
@@ -43,7 +48,7 @@
   /** Um indicador simples: número só com permitido === true e valor inteiro >= 0. */
   function simples(ind, meta) {
     if (ind && ind.permitido === false) return SEM_PERMISSAO;
-    if (ind && ind.permitido === true && inteiroNaoNegativo(ind.valor)) return { valor: milhar(ind.valor), meta: meta };
+    if (ind && ind.permitido === true && inteiroNaoNegativo(ind.valor)) return { valor: paginaBase().milhar(ind.valor), meta: meta };
     return INDISPONIVEL;
   }
 

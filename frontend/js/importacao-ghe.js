@@ -85,7 +85,7 @@
   // O valor segue como está na planilha (nada é corrigido aqui); só o tipo vira texto.
   function valorDaCelula(v) {
     if (celulaVazia(v)) return null;
-    if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
+    if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
     return typeof v === 'string' ? v : String(v);
   }
 

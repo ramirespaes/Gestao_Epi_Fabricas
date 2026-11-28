@@ -76,7 +76,7 @@
         else tamanho = t;
       }
       var q = aparado(String(it.quantidade));
-      var quantidade = /^\d+$/.test(q) ? Number(q) : NaN;
+      var quantidade = /^\d+$/.test(q) ? Number(q) : Number.NaN;
       if (!(quantidade >= 1 && quantidade <= L.quantidade)) erro(it.chave, 'quantidade', texto('QUANTIDADE_INVALIDA'));
       if (S().MOTIVOS.indexOf(it.motivo) === -1) erro(it.chave, 'motivo', 'Escolha o motivo.');
       var justificativa = null;

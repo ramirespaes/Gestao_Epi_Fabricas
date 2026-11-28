@@ -93,6 +93,13 @@
 
   var configuracao = { baseUrl: BASE_PADRAO, fetch: null };
 
+  // Mesmo resultado de .replace(/\/+$/, '') em tempo linear.
+  function semBarrasNoFim(t) {
+    var fim = t.length;
+    while (fim > 0 && t.charAt(fim - 1) === '/') fim -= 1;
+    return t.slice(0, fim);
+  }
+
   /**
    * @param {{baseUrl?: string, fetch?: Function}} opcoes `fetch` existe
    *   para teste automatizado (injeção de dependência, como o `pool` nos
@@ -105,7 +112,7 @@
       if (typeof o.baseUrl !== 'string' || o.baseUrl.length === 0) {
         throw new TypeError('baseUrl inválida');
       }
-      configuracao.baseUrl = o.baseUrl.replace(/\/+$/, '');
+      configuracao.baseUrl = semBarrasNoFim(o.baseUrl);
     }
     if (o.fetch !== undefined) {
       if (o.fetch !== null && typeof o.fetch !== 'function') {
