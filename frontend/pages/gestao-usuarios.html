@@ -22,7 +22,7 @@
       transcrita sem alteração de valores e restrita ao contêiner .gu, para
       conviver com a moldura padrão (css/main.css) sem vazar para o menu nem
       receber dele. Os tokens (--bg, --panel, --ink…) ficam no contêiner; o
-      escuro segue o data-theme que js/tema.js liga no <html>.
+      escuro segue o data-theme que js/tema.js liga no elemento html.
     */
     .gu{
       --bg:#F2F2F7; --bg2:#E5E5EA; --panel:#FFFFFF; --panel2:#F2F2F7; --line:rgba(60,60,67,.18);
@@ -241,7 +241,7 @@
   </div>
 </div>
 
-<div class="mobile-overlay" onclick="closeMobileMenu()"></div>
+<div class="mobile-overlay"></div>
 <div class="mobile-topbar">
     <div class="mobile-topbar-icon">safety_check</div>
     <span class="mobile-topbar-title">Gestão de EPIs</span>

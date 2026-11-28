@@ -58,6 +58,15 @@
   global.closeMobileMenu = function () { closeMobileMenu(); };
   global.showToast = function (msg, type) { return showToast(msg, type); };
 
+  // O fundo escurecido do menu no celular fecha o menu sem onclick no HTML (S6848).
+  var doc = global.document;
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('click', function (evento) {
+      var alvo = evento && evento.target;
+      if (alvo && alvo.classList && alvo.classList.contains('mobile-overlay')) closeMobileMenu();
+    });
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = global.EpiPaginaBase;
   }
