@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -276,7 +279,7 @@ async function restaurarImagens({ pacote, destino, ops, sinal = null }) {
   // Releitura do destino: conjunto exato e SHA-256 de cada arquivo restaurado.
   try {
     const esperadas = new Map(itens.map((i) => [i.chave, i]));
-    const prefixos = [...new Set(itens.map((i) => i.chave.split('/')[0]))].sort();
+    const prefixos = [...new Set(itens.map((i) => i.chave.split('/')[0]))].sort(porCodigoUtf16);
     const encontradas = [];
     for (const prefixo of prefixos) encontradas.push(...(await armazenamento.listar(prefixo)));
     if (encontradas.length !== esperadas.size || !encontradas.every((c) => esperadas.has(c))) return recusa('DESTINO_DIVERGENTE', { restaurados, destino: 'PARCIAL_PRESERVADO' });

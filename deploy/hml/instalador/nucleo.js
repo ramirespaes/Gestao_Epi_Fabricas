@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 /**
  * Núcleo do instalador de releases: configuração, política de operações por componente, leitura e autenticação da
  * release, e tudo o que toca a árvore operacional (estado, metadados, diário, links, preparo, trava), sempre por
@@ -409,7 +412,7 @@ function listarArvorePorCaminho(dir, ignoradosNoTopo) {
     }
   };
   percorrer(dir, '');
-  return { arquivos: arquivos.sort(), problemas };
+  return { arquivos: arquivos.sort(porCodigoUtf16), problemas };
 }
 
 // Autenticidade: o SHA-256 do release.json precisa bater com o hash aprovado por um canal externo à própria release.
@@ -425,9 +428,9 @@ function autenticar(hashDaRelease, opcoes) {
 }
 
 function consistenciaDoBackend(secao, manifesto, pacote, divergente) {
-  const sqls = Object.keys(manifesto).filter((f) => /^migrations\/[^/]+\.sql$/.test(f)).map((f) => f.slice('migrations/'.length)).sort();
+  const sqls = Object.keys(manifesto).filter((f) => /^migrations\/[^/]+\.sql$/.test(f)).map((f) => f.slice('migrations/'.length)).sort(porCodigoUtf16);
   const declaradas = new Map(secao.migrations.map((m) => [m.nome, m.sha256]));
-  const nomes = [...declaradas.keys()].sort();
+  const nomes = [...declaradas.keys()].sort(porCodigoUtf16);
   if (declaradas.size !== secao.migrations.length || nomes.length !== sqls.length || nomes.some((n, i) => n !== sqls[i])) {
     throw divergente('as migrations declaradas no release.json diferem das migrations do pacote');
   }
@@ -435,7 +438,7 @@ function consistenciaDoBackend(secao, manifesto, pacote, divergente) {
   const ler = (rel) => { try { return JSON.parse(fs.readFileSync(path.join(pacote, ...rel.split('/')), 'utf8')); } catch { throw divergente(`${rel} ausente ou ilegível no pacote`); } };
   const checksums = ler('migrations/checksums.json');
   if (!ehObjeto(checksums) || checksums.algoritmo !== 'sha256' || !ehObjeto(checksums.migrations)) throw divergente('migrations/checksums.json fora do formato esperado');
-  const chaves = Object.keys(checksums.migrations).sort();
+  const chaves = Object.keys(checksums.migrations).sort(porCodigoUtf16);
   if (chaves.length !== sqls.length || chaves.some((n, i) => n !== sqls[i])) throw divergente('migrations/checksums.json não lista as mesmas migrations do pacote');
   for (const nome of chaves) if (checksums.migrations[nome] !== manifesto[`migrations/${nome}`]) throw divergente(`migrations/checksums.json diverge do arquivo ${nome}`);
   const pacoteJson = ler('package.json');
@@ -639,7 +642,7 @@ function listarArvoreAncorada(A, dir, ignoradosNoTopo) {
     }
   };
   percorrer(dir, '');
-  return { arquivos: arquivos.sort(), hashes, problemas };
+  return { arquivos: arquivos.sort(porCodigoUtf16), hashes, problemas };
 }
 
 // Cada link persistente registrado na instalação precisa continuar sendo link para o mesmo destino e esse destino
@@ -691,7 +694,7 @@ function verificarConsistencia(ctx, comp, componente, rotulo) {
   if (versao !== undefined) {
     // Estrutura fechada: objeto com exatamente os quatro campos, todos texto. null, lista, número ou campos a mais reprovam.
     const campos = ['commit', 'componente', 'manifestoSha256', 'rotulo'];
-    if (!ehObjeto(versao) || Object.keys(versao).sort().join(',') !== campos.join(',') || !campos.every((k) => typeof versao[k] === 'string')) {
+    if (!ehObjeto(versao) || Object.keys(versao).sort(porCodigoUtf16).join(',') !== campos.join(',') || !campos.every((k) => typeof versao[k] === 'string')) {
       problemas.push('versao.json fora do formato: precisa ser objeto com commit, componente, manifestoSha256 e rotulo, todos texto');
     } else if (meta) {
       for (const campo of campos) {

@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 /**
  * Pacote do BACKEND por allowlist explícita (deploy/hml/allowlist-backend.json).
  *
@@ -192,7 +195,7 @@ function enumerar(raiz, allow) {
     else if (entrada.isFile() && arquivosDaRaiz.has(nome)) acumulado.push(nome);
     else throw erro('ENTRADA_RAIZ_DESCONHECIDA', `item desconhecido na raiz do backend: ${nome}`);
   }
-  return acumulado.sort();
+  return acumulado.sort(porCodigoUtf16);
 }
 
 function procurarSegredos(rel, texto) {
@@ -312,8 +315,8 @@ function listarPacote(dir, base = dir) {
 function conferir(dir, manifesto) {
   const presentes = new Set(listarPacote(dir));
   const esperados = new Set(Object.keys(manifesto));
-  const aMais = [...presentes].filter((f) => !esperados.has(f)).sort();
-  const aMenos = [...esperados].filter((f) => !presentes.has(f)).sort();
+  const aMais = [...presentes].filter((f) => !esperados.has(f)).sort(porCodigoUtf16);
+  const aMenos = [...esperados].filter((f) => !presentes.has(f)).sort(porCodigoUtf16);
   if (aMais.length || aMenos.length) throw erro('PACOTE_DIVERGENTE', `pacote diferente da allowlist: a mais [${aMais.join(', ')}]; a menos [${aMenos.join(', ')}]`);
   for (const rel of esperados) {
     if (sha256(fs.readFileSync(absoluto(dir, rel))) !== manifesto[rel]) throw erro('PACOTE_DIVERGENTE', `conteúdo diferente do manifesto: ${rel}`);
@@ -349,7 +352,7 @@ function empacotarBackend({ saida, raiz = RAIZ_BACKEND, allowlist = lerAllowlist
 }
 
 function linhasDoManifesto(manifesto) {
-  return `${Object.keys(manifesto).sort().map((rel) => `${manifesto[rel]}  ${rel}`).join('\n')}\n`;
+  return `${Object.keys(manifesto).sort(porCodigoUtf16).map((rel) => `${manifesto[rel]}  ${rel}`).join('\n')}\n`;
 }
 
 function gerarReleaseBackend({ saida, commit, rotulo, atual, agora = Date.now(), raiz = RAIZ_BACKEND, contratos, ...resto } = {}) {

@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const { criarLeitorV2: criarLeitorL1, ehFonteDeChaves, ARQUIVO_DO_DUMP } = require('./imagem-backup-manifesto-autenticado.service');
 const R = require('./backup-fontes-regras.service');
@@ -150,8 +153,8 @@ function declararCobertura({ catalogo, excluidas, universo, postgres, verificaco
   if (universo.raizesConfiguradas === null) motivos.add('UNIVERSO_NAO_VERIFICADO');
   else if (universo.raizesSemRegistro.length > 0) motivos.add('RAIZ_SEM_REGISTRO');
   if (!catalogo.fontes.some((f) => f.tipo === 'POSTGRES' && f.classe === 'PROTEGIDA')) motivos.add('FONTE_RELEVANTE_AUSENTE');
-  if (efetivas === 0) { motivos.add('NENHUMA_FONTE_COMPROVADA'); return Object.freeze({ declaracao: 'NAO_COMPROVADA', motivos: Object.freeze([...motivos].sort()) }); }
-  return Object.freeze({ declaracao: motivos.size === 0 ? 'COMPLETA' : 'PARCIAL', motivos: Object.freeze([...motivos].sort()) });
+  if (efetivas === 0) { motivos.add('NENHUMA_FONTE_COMPROVADA'); return Object.freeze({ declaracao: 'NAO_COMPROVADA', motivos: Object.freeze([...motivos].sort(porCodigoUtf16)) }); }
+  return Object.freeze({ declaracao: motivos.size === 0 ? 'COMPLETA' : 'PARCIAL', motivos: Object.freeze([...motivos].sort(porCodigoUtf16)) });
 }
 
 /** Texto humano SEMPRE relativo (M2-12). */
@@ -287,7 +290,7 @@ function produzirResultado({ bytes, sha256, manifesto, layout, fontes, cobertura
   const caminho = layout === LAYOUT ? caminhoL2 : caminhoL1;
   const saida = {
     manifesto, sha256, identidade, autenticacao, layout, fontes, cobertura, postgres,
-    avisos: Object.freeze([...avisos].sort()),
+    avisos: Object.freeze([...avisos].sort(porCodigoUtf16)),
     catalogoAtualDiverge,
     caminhoDe(fonteId, chave) {
       const fonte = fontes.find((f) => f.id === fonteId);

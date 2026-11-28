@@ -27,8 +27,9 @@ const PROTEGIDOS = {
   // Correção A (pedido 45240585273-1): instalar-release.js mudou só pela selagem do node_modules no preparo.
   // Correção B (B1): mudou só pela confirmação da recuperação sem reinício e pela leitura dessa confirmação.
   'deploy/hml/instalador/instalar-release.js': 'a6ea30d55d8a858303fa93a4502b101f05c94de9e01f753ba960a97a47d3fff3',
-  'deploy/hml/instalador/nucleo.js': '144a1194d9a7e2fc4b8c0b73dfc7afae3b4a5a267efe122736788b3e2f28d716',
-  'deploy/hml/empacotar-backend.js': 'cc1a008648508df30d91f326facdffc3b18651dcbddb5bd33d875fb05f2fee75',
+  // S2871: nucleo.js e empacotar-backend.js mudaram só pelo comparador explícito porCodigoUtf16 (s2871-ordenacao-cd.test.js).
+  'deploy/hml/instalador/nucleo.js': '828e0b3a181e925cf94ada119787657204f834853370f0604162b62c0f936748',
+  'deploy/hml/empacotar-backend.js': '4a78bc70af41a327a73e33da73548e1d38c3aa9f10b7a28a5b4acf7fc6251d9e',
   // S6505: ci.yml mudou só pelo --ignore-scripts nas duas instalações (ci-ignore-scripts.test.js).
   '.github/workflows/ci.yml': '719c1b3e39c41860fae89c43276ce4a4e0a6575be57a0b98132725f2880cc345',
   '.github/workflows/deploy-hml-backend.yml': 'f1f3afb14770541fa86dfb7f1797fdf15ab30ee257f87a8afabade93ed52b0e1',
