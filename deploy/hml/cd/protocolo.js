@@ -17,6 +17,7 @@ const MAX = 64 * 1024 * 1024;
 const recusar = codigo => { throw Object.assign(new Error(codigo), { codigo }); };
 const exigir = (ok, codigo) => { if (!ok) recusar(codigo); };
 const json = b => { exigir(b.length <= MAX, 'TAMANHO'); return JSON.parse(b.toString('utf8')); };
+const compararUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // Chaves de um objeto em ordem alfabética explícita (locale fixo 'en', independente do ambiente do processo), unidas por vírgula.
 // É a ordem canônica das constantes CHAVES_*: serve só para comparar o CONJUNTO de chaves, nunca entra em hash nem em serialização.
 const chavesOrdenadas = o => Object.keys(o).sort((a, b) => a.localeCompare(b, 'en')).join(',');
@@ -61,7 +62,7 @@ function conferirRelease({ dir, commit, rotulo, releaseSha256, escopo = 'fronten
   const bruto = fs.readFileSync(path.join(dir, 'release.json'));
   exigir(N.sha256(bruto) === releaseSha256, 'HASH_RELEASE');
   const release = json(bruto);
-  exigir(Object.keys(release).sort().join(',') === 'atual,commit,geradoEm,painel,portal,rotulo', 'ESCOPO_INVALIDO');
+  exigir(Object.keys(release).sort(compararUtf16).join(',') === 'atual,commit,geradoEm,painel,portal,rotulo', 'ESCOPO_INVALIDO');
   exigir(release.commit === commit && release.rotulo === rotulo && rotulo.includes('-' + commit.slice(0, 7)), 'COMMIT_DIVERGENTE');
   const componentes = {};
   for (const c of COMPONENTES) componentes[c] = N.lerRelease(dir, c, { tipo: 'estatico' }, { releaseSha256Esperado: releaseSha256 });

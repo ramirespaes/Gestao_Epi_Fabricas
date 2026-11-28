@@ -92,10 +92,9 @@ const OURO = {
 };
 
 describe('S2871: nenhuma ordenação de chaves sem comparador em protocolo.js', () => {
-  test('as três ocorrências do código novo não usam mais Object.keys(...).sort() sem comparador; só resta a do frontend anterior (não alterada)', () => {
+  test('a conferência da release de frontend também usa comparador explícito', () => {
     const restantes = fonte.split('\n').filter((l) => /Object\.keys\([^)]*\)\.sort\(\)/.test(l));
-    assert.equal(restantes.length, 1, restantes.join('\n'));
-    assert.match(restantes[0], /'atual,commit,geradoEm,painel,portal,rotulo'/, 'a única restante é a conferência da release de frontend, anterior à Etapa 1');
+    assert.deepEqual(restantes, []);
   });
   test('a ordenação das chaves vive em UM lugar: chavesOrdenadas, com localeCompare(b, \'en\')', () => {
     assert.equal(typeof P.chavesOrdenadas, 'function');
