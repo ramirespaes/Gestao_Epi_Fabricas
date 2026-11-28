@@ -72,7 +72,7 @@
   }
   function diasTexto(item) {
     var dias = item.diasRestantes;
-    if (typeof dias !== 'number' || !isFinite(dias)) return TRACO;
+    if (typeof dias !== 'number' || !Number.isFinite(dias)) return TRACO;
     if (dias < 0) return 'Vencido há ' + Math.abs(dias) + (Math.abs(dias) === 1 ? ' dia' : ' dias');
     if (dias === 0) return 'Vence hoje';
     if (item.status === 'PROXIMO') return 'Vence em ' + dias + (dias === 1 ? ' dia' : ' dias');

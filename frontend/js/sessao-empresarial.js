@@ -83,7 +83,7 @@
     return cliente;
   }
 
-  function inteiroPositivo(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v > 0; }
+  function inteiroPositivo(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v > 0; }
   function texto(v) { return typeof v === 'string' && v.length > 0; }
 
   /**

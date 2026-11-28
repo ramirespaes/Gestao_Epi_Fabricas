@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { localizarArmazenamentoDuravel, ambienteDeTeste } = require('./imagem-backup-durabilidade.service');
@@ -138,7 +141,7 @@ function criarExecutorOperacional(opcoes) {
     const politica = Pol.avaliarPortoes({ modo, acao, ambiente, destinoId: destinoDuravelId, confirmacao, fatos: { ...fatos, destinoLocal: fatoLocal }, ...comRegistro });
     for (const b of politica.bloqueios) bloqueios.add(b);
     if (bloqueios.size > 0) {
-      const lista = [...bloqueios].sort();
+      const lista = [...bloqueios].sort(porCodigoUtf16);
       encerrada = ev.encerrar({ estado: 'BLOQUEADO', codigo: lista[0], falhouEm: 'GATE', bloqueios: lista, origemDeChaves });
     } else {
       let trava = null;

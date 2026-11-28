@@ -69,7 +69,7 @@
   /** Quantidade aprovada digitada: o inteiro, ou NaN quando não é um inteiro. */
   function quantidadeDe(texto) {
     var q = aparado(String(texto));
-    return /^\d+$/.test(q) ? Number(q) : NaN;
+    return /^\d+$/.test(q) ? Number(q) : Number.NaN;
   }
 
   /** Por que a justificativa é obrigatória neste item (vazio quando não é), na ordem do servidor. */

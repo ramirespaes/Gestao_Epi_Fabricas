@@ -8,8 +8,8 @@ const path = require('node:path');
 
 const RAIZ = path.resolve(__dirname, '../../../..');
 const PROTEGIDOS = {
-  'deploy/hml/cd/agente.js': 'a45965b3652ad206f82828f925eadf55fb6b20b98a4011d5a14355ea16338d1c',
-  'deploy/hml/cd/protocolo.js': '759676fa891812e40d7e3720d0dc12b8b0bd7d9204c6c1ea8a70d067e7eb9b58',
+  'deploy/hml/cd/agente.js': 'a587acdb127b9bd81c7db926408d3247a0396df353ab85812a82417c164a2336',
+  'deploy/hml/cd/protocolo.js': '5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61',
   'deploy/hml/cd/publicar.js': '6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a',
   'deploy/hml/cd/s3.js': 'd62e413f70a0fc76fff97d5e3e3154add8aa810b2a2fa09be358a6ef8239335d',
   'deploy/hml/cd/iam-agente.modelo.json': '0b58d02217ef3acf6552fa69ea7ac940e327fa7fea6c1432223501b38f5c7926',
@@ -18,7 +18,7 @@ const PROTEGIDOS = {
   'deploy/hml/cd/s3-politica.modelo.json': 'ce87a8822db428c15db1ba2029b76c2824423f19e444620a34900245881a609d',
   'deploy/hml/cd/agente.config.exemplo.json': '2fdfb589a3b8f6d844979f1687272b63852ce5c803dbe66f7b9afee613e64c1c',
   'deploy/hml/instalador/ancora.js': '8aef3e40d69dc38b1ad0e59dd4819f071e4ad307f878888ea4b1d6d611ff8b30',
-  'deploy/hml/instalador/compatibilidade.js': 'ec9e0888aa9f065cb1aa34606efc64b7c8a97e41f29ea06cc9cc2f39d31c2857',
+  'deploy/hml/instalador/compatibilidade.js': '4f2509719fe4285a52c3e1a02923f2a639424742943727f961e3e8a48e92a90f',
   // 3B-2B-3B (D1): coordenacao.js e instalar-release.js mudaram só pela homologação do provedor do guardião.
   // 4C (D-H1 e D-H2): instalar-release.js mudou só pela adoção da primeira release do backend, pela confirmação dela e
   // pelo leitor da identidade do serviço.
@@ -27,8 +27,9 @@ const PROTEGIDOS = {
   // Correção A (pedido 45240585273-1): instalar-release.js mudou só pela selagem do node_modules no preparo.
   // Correção B (B1): mudou só pela confirmação da recuperação sem reinício e pela leitura dessa confirmação.
   'deploy/hml/instalador/instalar-release.js': 'a6ea30d55d8a858303fa93a4502b101f05c94de9e01f753ba960a97a47d3fff3',
-  'deploy/hml/instalador/nucleo.js': '144a1194d9a7e2fc4b8c0b73dfc7afae3b4a5a267efe122736788b3e2f28d716',
-  'deploy/hml/empacotar-backend.js': 'cc1a008648508df30d91f326facdffc3b18651dcbddb5bd33d875fb05f2fee75',
+  // S2871: nucleo.js e empacotar-backend.js mudaram só pelo comparador explícito porCodigoUtf16 (s2871-ordenacao-cd.test.js).
+  'deploy/hml/instalador/nucleo.js': '828e0b3a181e925cf94ada119787657204f834853370f0604162b62c0f936748',
+  'deploy/hml/empacotar-backend.js': '4a78bc70af41a327a73e33da73548e1d38c3aa9f10b7a28a5b4acf7fc6251d9e',
   // S6505: ci.yml mudou só pelo --ignore-scripts nas duas instalações (ci-ignore-scripts.test.js).
   '.github/workflows/ci.yml': '719c1b3e39c41860fae89c43276ce4a4e0a6575be57a0b98132725f2880cc345',
   '.github/workflows/deploy-hml-backend.yml': 'f1f3afb14770541fa86dfb7f1797fdf15ab30ee257f87a8afabade93ed52b0e1',

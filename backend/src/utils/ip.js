@@ -19,8 +19,8 @@ const MAPEADO_IPV4_DECIMAL = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i;
 const MAPEADO_IPV4_HEX = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/;
 
 function ipv4DeHex(alto, baixo) {
-  const a = parseInt(alto, 16);
-  const b = parseInt(baixo, 16);
+  const a = Number.parseInt(alto, 16);
+  const b = Number.parseInt(baixo, 16);
   return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`;
 }
 

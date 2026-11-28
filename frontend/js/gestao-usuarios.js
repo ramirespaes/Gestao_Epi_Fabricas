@@ -443,9 +443,18 @@
   // Tipo de conta ESCOLHIDO NO FORMULÁRIO para quem está sendo criado, nunca o perfil de quem age. A autoridade do
   // Master é própria e ele não usa grupo (3L): aqui é só a aplicabilidade do campo; o servidor recusa o vínculo (409).
   var TIPO_SEM_GRUPO = 'MASTER';
-  var EMAIL_SIMPLES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var HORA_HH_MM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
   var IPV4 = /^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$/;
+
+  // Mesmo resultado de /^[^\s@]+@[^\s@]+\.[^\s@]+$/ sem retrocesso: um só @, sem espaço, local não vazio e um ponto
+  // com algo antes e depois no domínio.
+  function formatoDeEmail(v) {
+    var arroba = v.indexOf('@');
+    if (arroba < 1 || arroba !== v.lastIndexOf('@') || /\s/.test(v)) return false;
+    var dominio = v.slice(arroba + 1);
+    var ponto = dominio.indexOf('.', 1);
+    return ponto !== -1 && ponto < dominio.length - 1;
+  }
 
   function cpfValido(d) {
     if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
@@ -632,7 +641,7 @@
       var cpf = texto(d.cpf).replace(/\D/g, '');
       if (!edicao && !cpfValido(cpf)) erros.cpf = ERROS_NOVO.cpf;
       var email = texto(d.email);
-      if (!email || pontos(email) > LIMITES_NOVO.email || !EMAIL_SIMPLES.test(email)) erros.email = ERROS_NOVO.email;
+      if (!email || pontos(email) > LIMITES_NOVO.email || !formatoDeEmail(email)) erros.email = ERROS_NOVO.email;
       if (!hasOwn(PERFIS, d.tipoConta)) erros.tipoConta = ERROS_NOVO.tipoConta;
       var senha = typeof d.senhaProvisoria === 'string' ? d.senhaProvisoria : '';
       var tamanhoSenha = pontos(senha);

@@ -116,12 +116,16 @@
     habilitarSaida(false);
     el('mensagem').textContent = '';
     el('mensagem').className = 'mensagem';
-    Promise.resolve().then(requisitar).then(function (r) { return !!(r && r.ok === true); }, function () { return false; }).then(function (confirmada) {
-      if (confirmada) { ir(destino); return; }
+    // Falha depois da resposta (ex.: a navegação) segue o caminho da saída não confirmada: botões de volta e aviso.
+    var naoConfirmada = function () {
       habilitarSaida(true);
       el('mensagem').textContent = aviso;
       el('mensagem').className = 'mensagem erro';
-    });
+    };
+    Promise.resolve().then(requisitar).then(function (r) { return !!(r && r.ok === true); }, function () { return false; }).then(function (confirmada) {
+      if (confirmada) { ir(destino); return; }
+      naoConfirmada();
+    }).catch(naoConfirmada);
   }
 
   el('botao-trocar').addEventListener('click', function () { ir('selecionar'); });

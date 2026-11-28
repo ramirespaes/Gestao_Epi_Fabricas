@@ -75,7 +75,7 @@
   }
 
   function exigirIdEmpresa(id) {
-    if (typeof id !== 'number' || !isFinite(id) || Math.floor(id) !== id || id <= 0) {
+    if (typeof id !== 'number' || !Number.isFinite(id) || Math.floor(id) !== id || id <= 0) {
       throw new TypeError('identificador de empresa inválido');
     }
   }
@@ -276,11 +276,11 @@
   var LARGURA_MINIMA_FLEXIVEL = 300;
 
   function tamanhoDoWidget(largura) {
-    return typeof largura === 'number' && isFinite(largura) && largura >= LARGURA_MINIMA_FLEXIVEL ? 'flexible' : 'compact';
+    return typeof largura === 'number' && Number.isFinite(largura) && largura >= LARGURA_MINIMA_FLEXIVEL ? 'flexible' : 'compact';
   }
 
   function larguraDe(elemento) {
-    return elemento && typeof elemento.getBoundingClientRect === 'function' ? elemento.getBoundingClientRect().width : NaN;
+    return elemento && typeof elemento.getBoundingClientRect === 'function' ? elemento.getBoundingClientRect().width : Number.NaN;
   }
 
   function criarVerificacao(opcoes) {

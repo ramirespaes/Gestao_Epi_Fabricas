@@ -265,7 +265,7 @@
 
   /** Célula de texto: Date → AAAA-MM-DD; número inteiro → dígitos; nunca notação científica. */
   function textoDaCelula(v) {
-    if (v instanceof Date) return isNaN(v.getTime()) ? '' : iso(v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate());
+    if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : iso(v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate());
     if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('fullwide', { useGrouping: false }) : String(v);
     return texto(v);
   }
@@ -274,7 +274,7 @@
   function dataDaCelula(v) {
     if (vazia(v)) return { valor: null };
     if (v instanceof Date) {
-      if (isNaN(v.getTime())) return { erro: 'INVALIDA' };
+      if (Number.isNaN(v.getTime())) return { erro: 'INVALIDA' };
       return { valor: iso(v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate()) };
     }
     if (typeof v === 'number') return { erro: 'NUMERICA' };

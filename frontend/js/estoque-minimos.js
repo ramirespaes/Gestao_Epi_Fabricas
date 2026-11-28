@@ -31,8 +31,8 @@
     return global.EpiHttp;
   }
 
-  function idValido(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v > 0; }
-  function minimoValido(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= 0 && v <= LIMITES.minimo; }
+  function idValido(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v > 0; }
+  function minimoValido(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v >= 0 && v <= LIMITES.minimo; }
   function tamanhoValido(t) {
     return typeof t === 'string' && t.length > 0 && t === t.trim() && Array.from(t).length <= LIMITES.tamanho && !CONTROLE.test(t);
   }

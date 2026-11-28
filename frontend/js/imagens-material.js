@@ -210,9 +210,16 @@
     reativar: function (id) { return '/imagens-material/empresa/' + exigirIdDaImagem(id) + '/reativar'; },
   };
 
+  // Mesmo resultado de .replace(/\/+$/, '') em tempo linear.
+  function semBarrasNoFim(t) {
+    var fim = t.length;
+    while (fim > 0 && t.charAt(fim - 1) === '/') fim -= 1;
+    return t.slice(0, fim);
+  }
+
   function urlMiniatura(imagem, baseUrl) {
     if (typeof baseUrl !== 'string' || baseUrl.length === 0) throw new TypeError('baseUrl inválida');
-    return baseUrl.replace(/\/+$/, '') + caminhos.miniatura(imagem);
+    return semBarrasNoFim(baseUrl) + caminhos.miniatura(imagem);
   }
 
   /**

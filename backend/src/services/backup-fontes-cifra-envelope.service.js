@@ -154,10 +154,13 @@ async function conter(contencao, dir) { if (contencao === undefined) return true
 async function registrarCriado(contencao, dir) { if (contencao === undefined) return true; try { return (await contencao.registrar(dir)) === true; } catch { return false; } }
 const contencaoValida = (c) => c === undefined || (ehObjeto(c) && typeof c.conferir === 'function' && typeof c.registrar === 'function');
 function destinoAlterado() { return Object.assign(new Error('destino alterado durante a gravação'), { code: 'DESTINO_ALTERADO' }); }
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)). Fica aqui, depois
+// das ocorrências da entrada 47, para não deslocar as linhas aprovadas (DEC-06).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
 function canonico(valor) {
   if (valor === null || typeof valor === 'boolean' || typeof valor === 'string' || Number.isSafeInteger(valor)) return valor;
   if (Array.isArray(valor)) return valor.map(canonico);
-  if (ehObjeto(valor)) { const s = {}; for (const k of Object.keys(valor).sort()) s[k] = canonico(valor[k]); return s; }
+  if (ehObjeto(valor)) { const s = {}; for (const k of Object.keys(valor).sort(porCodigoUtf16)) s[k] = canonico(valor[k]); return s; }
   throw new TypeError('valor não serializável');
 }
 const bytesCanonicos = (o) => Buffer.from(JSON.stringify(canonico(o)), 'utf8');
@@ -189,7 +192,7 @@ async function cifrarPacote(entrada) {
     const relativos = [];
     for (const f of lido.fontes) for (const a of f.arquivos) relativos.push(lido.caminhoDe(f.id, a.chave));
     relativos.push('manifesto.json', 'manifesto.sha256', lido.manifesto.dump.arquivo);
-    relativos.sort();
+    relativos.sort(porCodigoUtf16);
     if (relativos.length > LIMITES.arquivos || !relativos.every((r) => CAMINHO.test(r)) || new Set(relativos).size !== relativos.length) return falha('VERIFICACAO', 'LIMITE_EXCEDIDO');
     // (2) destino NOVO
     if (fs.existsSync(destino) || !(await criarSubdiretorio(path.dirname(destino), path.basename(destino))) || !(await criarSubdiretorio(destino, 'dados'))) return falha('DESTINO', 'DESTINO_EXISTENTE');

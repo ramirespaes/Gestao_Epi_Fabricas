@@ -53,7 +53,7 @@
     return cliente;
   }
   function texto(v) { return String(v === undefined || v === null ? '' : v).trim(); }
-  function inteiroPositivo(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v > 0; }
+  function inteiroPositivo(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v > 0; }
   function query(campos) {
     var partes = [];
     Object.keys(campos).forEach(function (k) {
@@ -490,7 +490,7 @@
   function dataHoraBr(valor) {
     if (!valor) return '';
     var d = new Date(valor);
-    if (isNaN(d.getTime())) return '';
+    if (Number.isNaN(d.getTime())) return '';
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
     return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
@@ -629,7 +629,7 @@
 
   // Posição por tamanho (12D-3): o servidor manda por par (material, tamanho) o físico utilizável, o comprometido
   // com solicitações aprovadas e o saldo livre. Só esses números são mostrados: nunca a composição da demanda.
-  function numeroDaPosicao(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? String(v) : '—'; }
+  function numeroDaPosicao(v) { return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? String(v) : '—'; }
 
   function posicaoDoTamanho(posicoes, tamanho) {
     var alvo = tamanho === undefined || tamanho === null || tamanho === '' ? null : String(tamanho);

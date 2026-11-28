@@ -54,7 +54,18 @@ const CNPJ_BASE_ASCII = 48;
 
 const EMAIL_TAMANHO_MAXIMO = 150;
 const EMAIL_ASCII_VISIVEL = /^[\x21-\x7e]+$/;
-const EMAIL_FORMATO = /^[^@]+@[^@]+\.[^@]+$/;
+
+/**
+ * Mesmo resultado de /^[^@]+@[^@]+\.[^@]+$/ sem retrocesso: um só @, local não vazio e um ponto com algo antes e depois
+ * no domínio.
+ */
+function formatoDeEmail(v) {
+  const arroba = v.indexOf('@');
+  if (arroba < 1 || arroba !== v.lastIndexOf('@')) return false;
+  const dominio = v.slice(arroba + 1);
+  const ponto = dominio.indexOf('.', 1);
+  return ponto !== -1 && ponto < dominio.length - 1;
+}
 
 /**
  * Normaliza e valida a ESTRUTURA do CNPJ. Devolve as 14 posições em
@@ -159,7 +170,7 @@ function normalizarEmail(valor) {
   if (email.length === 0 || email.length > EMAIL_TAMANHO_MAXIMO) {
     return null;
   }
-  if (!EMAIL_ASCII_VISIVEL.test(email) || !EMAIL_FORMATO.test(email)) {
+  if (!EMAIL_ASCII_VISIVEL.test(email) || !formatoDeEmail(email)) {
     return null;
   }
   return email;

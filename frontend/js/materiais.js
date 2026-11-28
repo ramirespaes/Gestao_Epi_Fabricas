@@ -815,10 +815,12 @@
   // Idempotência
   // ───────────────────────────────────────────────────────────────────
 
+  function compararUtf16(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+
   // Chaves ordenadas: o mesmo conteúdo dá a mesma assinatura, em qualquer ordem.
   function assinatura(alvo, corpo) {
     var c = corpo || {};
-    return JSON.stringify([String(alvo), Object.keys(c).sort().map(function (k) { return [k, c[k]]; })]);
+    return JSON.stringify([String(alvo), Object.keys(c).sort(compararUtf16).map(function (k) { return [k, c[k]]; })]);
   }
 
   function gerarChave() {

@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -82,7 +85,7 @@ function identidadeValida(i, { exigirOperacao = true } = {}) {
 
 function canonico(valor) {
   if (Array.isArray(valor)) return `[${valor.map(canonico).join(',')}]`;
-  if (ehObjeto(valor)) return `{${Object.keys(valor).sort().map((k) => `${JSON.stringify(k)}:${canonico(valor[k])}`).join(',')}}`;
+  if (ehObjeto(valor)) return `{${Object.keys(valor).sort(porCodigoUtf16).map((k) => `${JSON.stringify(k)}:${canonico(valor[k])}`).join(',')}}`;
   return JSON.stringify(valor);
 }
 const sha256 = (texto) => crypto.createHash('sha256').update(texto, 'utf8').digest('hex');

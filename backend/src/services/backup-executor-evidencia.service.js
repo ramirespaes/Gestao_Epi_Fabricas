@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const { COMPROVACOES_POSTERIORES } = require('./backup-armazenamento-duravel-fichas.service');
 const { MODOS, ACOES, AMBIENTES, BLOQUEIOS } = require('./backup-executor-politica.service');
@@ -46,17 +49,17 @@ const congelar = (v) => {
   return v;
 };
 /** Chaves ordenadas em todos os níveis. */
-function canonico(v) { return Array.isArray(v) ? v.map(canonico) : ehObjeto(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonico(v[k])])) : v; }
+function canonico(v) { return Array.isArray(v) ? v.map(canonico) : ehObjeto(v) ? Object.fromEntries(Object.keys(v).sort(porCodigoUtf16).map((k) => [k, canonico(v[k])])) : v; }
 const hashDoCorpo = (corpo) => crypto.createHash('sha256').update(JSON.stringify(canonico(corpo))).digest('hex');
 const calcularOperacional = (o) => o.modo === 'OPERACAO' && o.estado === 'CONCLUIDO' && o.origemDeChaves === 'OPERACIONAL' && o.origemDoDestino === 'OPERACIONAL';
 
 function etapaValida(e, acao) {
-  return ehObjeto(e) && Object.keys(e).sort().join() === 'codigo,duracaoMs,id,ok' && ETAPAS[acao].includes(e.id) && typeof e.ok === 'boolean' && inteiro(e.duracaoMs)
+  return ehObjeto(e) && Object.keys(e).sort(porCodigoUtf16).join() === 'codigo,duracaoMs,id,ok' && ETAPAS[acao].includes(e.id) && typeof e.ok === 'boolean' && inteiro(e.duracaoMs)
     && (e.ok ? e.codigo === null : typeof e.codigo === 'string' && CODIGO.test(e.codigo));
 }
 /** Forma e coerência de uma linha completa (a mesma regra vale na criação e na leitura). */
 function linhaValida(o) {
-  if (!ehObjeto(o) || Object.keys(o).sort().join() !== CAMPOS_DA_LINHA.join()) return false;
+  if (!ehObjeto(o) || Object.keys(o).sort(porCodigoUtf16).join() !== CAMPOS_DA_LINHA.join()) return false;
   if (!ACOES.includes(o.acao) || o.tipo !== TIPOS[o.acao] || o.versao !== 1 || !MODOS.includes(o.modo) || !AMBIENTES.includes(o.ambiente) || !ESTADOS.includes(o.estado)) return false;
   if (typeof o.operacaoId !== 'string' || !ID_OPERACAO.test(o.operacaoId) || typeof o.destinoId !== 'string' || !DESTINO.test(o.destinoId)) return false;
   if (typeof o.iniciadoEm !== 'string' || !ISO.test(o.iniciadoEm) || typeof o.concluidoEm !== 'string' || !ISO.test(o.concluidoEm) || !inteiro(o.duracaoMs)) return false;

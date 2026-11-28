@@ -134,15 +134,23 @@ function criarServicoEmail({
     }
   }
 
+  function liberarVaga() {
+    executando -= 1;
+    processar();
+    notificar();
+  }
+
+  function erroInternoDaFila(erro) {
+    registroPadrao(ETIQUETA_DE_REGISTRO, { evento: 'fila_erro_interno', codigo: codigoDe(erro) });
+  }
+
   function processar() {
     while (executando < concorrencia && fila.length > 0) {
       const mensagem = fila.shift();
       executando += 1;
-      entregar(mensagem).then(() => {
-        executando -= 1;
-        processar();
-        notificar();
-      });
+      // entregar só rejeita se o próprio registro de falha lançar; a vaga é liberada nos dois casos, e o que ainda
+      // falhar (registro ou ouvinte) vai ao registro padrão em vez de virar rejeição sem tratamento.
+      entregar(mensagem).then(liberarVaga, liberarVaga).catch(erroInternoDaFila);
     }
   }
 

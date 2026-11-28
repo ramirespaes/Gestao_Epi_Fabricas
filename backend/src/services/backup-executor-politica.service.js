@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const { localizarArmazenamentoDuravel, ambienteDeTeste } = require('./imagem-backup-durabilidade.service');
 const { PROVEDORES_OPERACIONAIS_APROVADOS } = require('./imagem-backup-manifesto-autenticado.service');
 const { PROVEDORES_DE_CIFRA_APROVADOS } = require('./backup-fontes-cifra-envelope.service');
@@ -77,7 +80,7 @@ function avaliarPortoes(entrada) {
 
   if ((acao === 'BACKUP' || acao === 'RESTAURACAO') && fatos.destinoLocal !== 'AUTORIZADO') bloqueios.add('DESTINO_LOCAL_NAO_AUTORIZADO');
 
-  return Object.freeze({ permitido: bloqueios.size === 0, bloqueios: Object.freeze([...bloqueios].sort()) });
+  return Object.freeze({ permitido: bloqueios.size === 0, bloqueios: Object.freeze([...bloqueios].sort(porCodigoUtf16)) });
 }
 
 module.exports = { avaliarPortoes, OPERACAO_HABILITADA, MODOS, ACOES, AMBIENTES, FRASES, BLOQUEIOS };

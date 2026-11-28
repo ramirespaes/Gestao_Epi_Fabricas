@@ -25,7 +25,6 @@
   var LIMITES = { email: 150, telefone: 20 };
   var CONTROLE = /[\u0000-\u001f\u007f]/;
   var EMAIL_ASCII_VISIVEL = /^[\x21-\x7e]+$/;
-  var EMAIL_FORMATO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   var PERFIS = { MASTER: 'Master', ADMINISTRADOR: 'Administrador', SUPERVISOR: 'Supervisor', USUARIO: 'Usuário' };
 
   var TEXTOS = {
@@ -63,10 +62,20 @@
   // Validação local (mesmas regras do servidor; ele revalida)
   // ───────────────────────────────────────────────────────────────────
 
+  // Mesmo resultado de /^[^@\s]+@[^@\s]+\.[^@\s]+$/ sem retrocesso: um só @, sem espaço, local não vazio e um ponto
+  // com algo antes e depois no domínio.
+  function formatoDeEmail(v) {
+    var arroba = v.indexOf('@');
+    if (arroba < 1 || arroba !== v.lastIndexOf('@') || /\s/.test(v)) return false;
+    var dominio = v.slice(arroba + 1);
+    var ponto = dominio.indexOf('.', 1);
+    return ponto !== -1 && ponto < dominio.length - 1;
+  }
+
   function validarEmail(valor) {
     var v = texto(valor).toLowerCase();
     if (!v) return { ok: false, mensagem: 'Informe o novo e-mail.' };
-    if (v.length > LIMITES.email || !EMAIL_ASCII_VISIVEL.test(v) || !EMAIL_FORMATO.test(v)) {
+    if (v.length > LIMITES.email || !EMAIL_ASCII_VISIVEL.test(v) || !formatoDeEmail(v)) {
       return { ok: false, mensagem: 'E-mail inválido: use letras sem acento, números e os sinais permitidos, no formato nome@dominio.' };
     }
     return { ok: true, valor: v };
@@ -150,8 +159,24 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // Mesmo resultado de .replace(/<[^>]*>/g, ' ') em tempo linear: cada '<' vai até o primeiro '>' seguinte; sem '>' depois
+  // dele, não há mais marcação.
+  function semMarcacao(t) {
+    var saida = '';
+    var i = 0;
+    var abre = t.indexOf('<');
+    while (abre !== -1) {
+      var fecha = t.indexOf('>', abre + 1);
+      if (fecha === -1) break;
+      saida += t.slice(i, abre) + ' ';
+      i = fecha + 1;
+      abre = t.indexOf('<', i);
+    }
+    return saida + t.slice(i);
+  }
+
   function iniciais(nome) {
-    var partes = texto(nome).replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean);
+    var partes = semMarcacao(texto(nome)).split(/\s+/).filter(Boolean);
     if (partes.length === 0) return '?';
     var primeira = partes[0].charAt(0);
     var ultima = partes.length > 1 ? partes[partes.length - 1].charAt(0) : '';
@@ -161,7 +186,7 @@
   function ultimoAcesso(iso) {
     if (typeof iso !== 'string' || !iso) return '—';
     var data = new Date(iso);
-    if (isNaN(data.getTime())) return '—';
+    if (Number.isNaN(data.getTime())) return '—';
     try {
       var formatado = new Intl.DateTimeFormat('pt-BR', {
         timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
