@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const { ehFonteDeChaves, restringirFonteDeChaves } = require('./imagem-backup-manifesto-autenticado.service');
 
 /**
@@ -74,9 +77,9 @@ function construir(ambiente, fonte, historico) {
     if (mapa.has(novaChaveId)) throw erro('ROTACAO_CHAVE_JA_CONHECIDA');
     exigirIdsEmUso(idsEmUso);
     if (!provedorTemAtiva(fonte, novaChaveId)) throw erro('ROTACAO_NOVA_CHAVE_INDISPONIVEL');
-    const orfas = [...new Set(idsEmUso.filter((id) => !mapa.has(id)))].sort();
+    const orfas = [...new Set(idsEmUso.filter((id) => !mapa.has(id)))].sort(porCodigoUtf16);
     if (orfas.length > 0) throw erro('ROTACAO_ORFANARIA_PACOTES', { chaves: orfas });
-    const semProvedor = [...new Set(idsEmUso.filter((id) => mapa.get(id) !== ESTADOS.REVOGADA && !provedorTemAtiva(fonte, id)))].sort();
+    const semProvedor = [...new Set(idsEmUso.filter((id) => mapa.get(id) !== ESTADOS.REVOGADA && !provedorTemAtiva(fonte, id)))].sort(porCodigoUtf16);
     if (semProvedor.length > 0) throw erro('ROTACAO_CHAVE_ANTIGA_INDISPONIVEL', { chaves: semProvedor });
     const proximo = historico.map((h) => (h.estado === ESTADOS.ATIVA ? { id: h.id, estado: ESTADOS.APOSENTADA } : h));
     proximo.push({ id: novaChaveId, estado: ESTADOS.ATIVA });
@@ -90,7 +93,7 @@ function construir(ambiente, fonte, historico) {
     if (e === null) throw erro('REVOGACAO_CHAVE_DESCONHECIDA');
     if (e === ESTADOS.ATIVA) throw erro('REVOGACAO_DA_ATIVA_EXIGE_ROTACAO');
     if (!Array.isArray(pacotes) || pacotes.length > 100000 || !pacotes.every((p) => ehObjeto(p) && chavesExatas(p, ['pacote', 'chaveId']) && PACOTE.test(p.pacote) && CHAVE_ID.test(p.chaveId))) throw configuracaoInvalida();
-    const afetados = pacotes.filter((p) => p.chaveId === chaveId).map((p) => p.pacote).sort();
+    const afetados = pacotes.filter((p) => p.chaveId === chaveId).map((p) => p.pacote).sort(porCodigoUtf16);
     const proximo = historico.map((h) => (h.id === chaveId ? { id: h.id, estado: ESTADOS.REVOGADA } : h));
     return Object.freeze({ chaveiro: construir(ambiente, fonte, proximo), pacotesNaoVerificaveis: Object.freeze(afetados) });
   }

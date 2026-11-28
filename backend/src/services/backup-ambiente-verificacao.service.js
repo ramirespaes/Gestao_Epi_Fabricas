@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const fs = require('node:fs');
 const { hostSintaticamenteValido } = require('./imagem-backup-host-postgres');
 const { PROVEDORES_OPERACIONAIS_APROVADOS } = require('./imagem-backup-manifesto-autenticado.service');
@@ -277,7 +280,7 @@ async function verificarAmbiente(entrada) {
       }
       itens.push(item('ARQUIVO_DE_SENHA', GRUPOS.POSTGRES, estado, codigo, e !== null && !e.isSymbolicLink() ? { modo: octal(e.mode) } : undefined));
     }
-    const conflitantes = Object.keys(ambiente).filter((nome) => /^PG[A-Z0-9_]*$/.test(nome) && nome !== VARIAVEIS.senhaPg).sort();
+    const conflitantes = Object.keys(ambiente).filter((nome) => /^PG[A-Z0-9_]*$/.test(nome) && nome !== VARIAVEIS.senhaPg).sort(porCodigoUtf16);
     itens.push(conflitantes.length === 0
       ? item('PG_VARIAVEIS_CONFLITANTES', GRUPOS.POSTGRES, ESTADOS.OK, 'NENHUMA')
       : item('PG_VARIAVEIS_CONFLITANTES', GRUPOS.POSTGRES, ESTADOS.FALHA, 'VARIAVEL_PG_PRESENTE', { nomes: conflitantes }));

@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -79,7 +82,7 @@ async function planejarNoSnapshot(entrada) {
   if (!R.validarCatalogo(catalogo).valido) throw entradaInvalida('CATALOGO_INVALIDO');
   if (!Array.isArray(fontes) || new Set(fontes).size !== fontes.length) throw entradaInvalida('FONTES');
   const planos = {};
-  for (const id of [...fontes].sort()) {
+  for (const id of [...fontes].sort(porCodigoUtf16)) {
     const adaptador = obterAdaptador(id, catalogo);
     planos[id] = await adaptador.planejar(executor, tamanhoDaPagina === undefined ? {} : { tamanhoDaPagina });
   }
@@ -102,7 +105,7 @@ async function percorrer(raiz) {
       else throw Object.assign(new Error('tipo'), { codigo: 'ENTRADA_INVALIDA' });
     }
   }
-  return arquivos.sort();
+  return arquivos.sort(porCodigoUtf16);
 }
 async function hashDoArquivo(caminho) {
   const descritor = await fsp.open(caminho, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
@@ -164,7 +167,7 @@ function criarComposicaoL2(opcoes) {
     if (!ehObjeto(entrada) || !Reflect.ownKeys(entrada).every((k) => ['preparacao', 'planos', 'origens', 'banco', 'conjuntoId', 'dump', 'contexto', 'postgres'].includes(k))) return falha(ESTAGIOS.ENTRADA, 'ENTRADA_INVALIDA');
     const { preparacao, planos, origens, banco, conjuntoId, dump, contexto, postgres } = entrada;
     if (!caminhoAbsolutoCanonico(preparacao) || !ehObjeto(planos) || !ehObjeto(origens)) return falha(ESTAGIOS.ENTRADA, 'ENTRADA_INVALIDA');
-    const ids = Object.keys(planos).sort();
+    const ids = Object.keys(planos).sort(porCodigoUtf16);
     const adaptadores = {};
     try { for (const id of ids) { adaptadores[id] = obterAdaptador(id, catalogo); if (!ehObjeto(origens[id])) return falha(ESTAGIOS.ENTRADA, 'ORIGEM_AUSENTE'); } } catch { return falha(ESTAGIOS.ENTRADA, 'ADAPTADOR_INDISPONIVEL'); }
     if (!(await diretorioReal(preparacao))) return falha(ESTAGIOS.AREA, 'AREA_INVALIDA');

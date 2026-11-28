@@ -1,5 +1,8 @@
 'use strict';
 
+// S2871: comparador explícito com a mesma ordem do sort() padrão (unidades UTF-16 de String(valor)).
+const porCodigoUtf16 = (a, b) => { const x = String(a); const y = String(b); return Number(x > y) - Number(x < y); };
+
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -97,7 +100,7 @@ function validarEvento(tipo, dados) {
 function canonico(valor) {
   if (valor === null || typeof valor !== 'object') return JSON.stringify(valor);
   if (Array.isArray(valor)) return `[${valor.map(canonico).join(',')}]`;
-  return `{${Object.keys(valor).sort().map((k) => `${JSON.stringify(k)}:${canonico(valor[k])}`).join(',')}}`;
+  return `{${Object.keys(valor).sort(porCodigoUtf16).map((k) => `${JSON.stringify(k)}:${canonico(valor[k])}`).join(',')}}`;
 }
 const hashDoEvento = (anterior, corpo) => crypto.createHash('sha256').update(`${anterior}|${canonico(corpo)}`).digest('hex');
 
@@ -283,7 +286,7 @@ async function reconciliar({ raiz, tentativaId, observarProcesso, sistema = fs }
   const humano = doTipo('RESOLUCAO_HUMANA').length > 0;
 
   const lancamentos = [];
-  const ids = [...new Set(eventos.filter((e) => e.d.lancamentoId !== undefined).map((e) => e.d.lancamentoId))].sort();
+  const ids = [...new Set(eventos.filter((e) => e.d.lancamentoId !== undefined).map((e) => e.d.lancamentoId))].sort(porCodigoUtf16);
   for (const id of ids) {
     const de = (tipo) => doTipo(tipo, (d) => d.lancamentoId === id);
     const intencao = de('INTENCAO_LANCAMENTO')[0];
@@ -346,7 +349,7 @@ async function reconciliar({ raiz, tentativaId, observarProcesso, sistema = fs }
   else if (andamento) estado = 'EM_ANDAMENTO';
   else estado = 'CONCLUIDA';
   // O ESCOPO é só de processos e recursos: CONCLUIDA diz que nada ficou vivo ou desconhecido, NUNCA que o backup está íntegro, selado, verificado ou publicável (isso é de outros módulos, com critérios próprios)
-  return Object.freeze({ tentativaId, estado, escopo: 'PROCESSOS_E_RECURSOS', comprovaBackupIntegro: false, liberaNovaTentativa: estado === 'CONCLUIDA', motivos: Object.freeze([...motivos].sort()), lancamentos: Object.freeze(lancamentos) });
+  return Object.freeze({ tentativaId, estado, escopo: 'PROCESSOS_E_RECURSOS', comprovaBackupIntegro: false, liberaNovaTentativa: estado === 'CONCLUIDA', motivos: Object.freeze([...motivos].sort(porCodigoUtf16)), lancamentos: Object.freeze(lancamentos) });
 }
 
 /** Tentativas conhecidas da raiz; entrada que não é diretório próprio com nome válido vira ilegível (bloqueante). */
