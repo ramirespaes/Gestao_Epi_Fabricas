@@ -82,6 +82,8 @@
     return global.EpiHttp;
   }
   function ehTexto(v) { return typeof v === 'string'; }
+  // S6850: o título do detalhe nunca fica vazio; o banco só garante NOT NULL, não protocolo preenchido.
+  function tituloDoChamado(protocolo) { return ehTexto(protocolo) && protocolo.trim() !== '' ? protocolo : 'Chamado'; }
   function comprimento(t) { return Array.from(t).length; }
 
   // ─── Ações ─────────────────────────────────────────────────────────
@@ -497,7 +499,7 @@
       if (global.EpiSuporteNotificacoes && typeof global.EpiSuporteNotificacoes.atualizarAgora === 'function') global.EpiSuporteNotificacoes.atualizarAgora();
       pararSondagem();
       conversa = { id: m.chamado.id, ultimoId: 0, timer: null, emVoo: false, situacao: null, vazio: null };
-      definir('supDetProtocolo', m.chamado.protocolo);
+      definir('supDetProtocolo', tituloDoChamado(m.chamado.protocolo));
       definir('supDetAssunto', m.chamado.assunto);
       var cat = CATEGORIAS.filter(function (c) { return c[0] === m.chamado.categoria; })[0];
       definir('supDetMeta', (cat ? cat[1] + ' · ' : '') + 'aberto em ' + formatarData(m.chamado.criadoEm));
