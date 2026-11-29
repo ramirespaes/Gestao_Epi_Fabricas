@@ -14,7 +14,7 @@
     .nav a.nav-pendente:hover{background:transparent}
 
     /* Visual do protótipo aprovado (funcionarios.html), restrito ao contêiner .fn para não vazar para a moldura (css/main.css):
-       os tokens ficam no contêiner (nunca em :root) e o tema segue o data-theme que js/tema.js liga no <html>. */
+       os tokens ficam no contêiner (nunca em :root) e o tema segue o data-theme que js/tema.js liga no elemento html. */
     .fn{
       --primary:#007AFF; --brand:#1a3a6b;
       --bg:#f2f2f7; --surface:#ffffff; --surface-2:#f7f7fa;
@@ -29,7 +29,7 @@
       --on-surface-variant:#aeaeb2;
     }
     .fn *{box-sizing:border-box;margin:0;padding:0}
-    .fn .material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;
+    .fn .material-symbols-outlined{font-family:'Material Symbols Outlined', serif;font-weight:normal;font-style:normal;
          font-size:20px;line-height:1;display:inline-block;vertical-align:middle;user-select:none}
 
     .fn #estadoPagina{margin-bottom:18px;padding:14px 16px;border-radius:14px;background:var(--surface);border:.5px solid var(--outline);font-size:13px}
@@ -256,7 +256,7 @@
       <div class="toolbar">
         <div class="search">
           <span class="material-symbols-outlined">search</span>
-          <input id="q" class="input" type="search" placeholder="Buscar por nome, matrícula, setor, cargo ou GHE">
+          <input id="q" class="input" type="search" placeholder="Buscar por nome, matrícula, setor, cargo ou GHE" aria-label="Buscar colaboradores">
         </div>
         <select id="fSituacaoFiltro" aria-label="Filtrar por situação">
           <option value="">Todos</option>
@@ -371,7 +371,7 @@
         <div class="modal-body">
           <p class="texto" id="cTexto"></p>
           <div class="field" id="cCampoData" hidden>
-            <label for="cData" id="cDataRotulo"></label>
+            <label for="cData" id="cDataRotulo">Data efetiva</label>
             <input id="cData" class="input" type="date">
             <div class="err" id="cDataErro"></div>
           </div>

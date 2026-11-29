@@ -93,7 +93,8 @@ describe('L7 — fundo do menu no celular criado e fechado pelo script comum, se
     });
   }
 
-  for (const nome of ['funcionarios', 'materials', 'reports', 'config', 'support', 'lgpd', 'company-data']) {
+  // reports.html saiu desta lista no lote C03 (29/11/2026): o overlay passou a ser criado por pagina-base.js (sonar-c03-html.test.js).
+  for (const nome of ['funcionarios', 'materials', 'config', 'support', 'lgpd', 'company-data']) {
     test(`${nome}.html continua com o seu único overlay na marcação`, () => {
       assert.equal((ler(`pages/${nome}.html`).match(/class="mobile-overlay"/g) || []).length, 1);
     });
