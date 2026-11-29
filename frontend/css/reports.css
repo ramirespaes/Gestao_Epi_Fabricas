@@ -45,6 +45,9 @@ body.reports-visual .tonal-btn{height:auto;min-height:44px;border-radius:12px;pa
 body.reports-visual button:disabled{opacity:.5;cursor:not-allowed}
 body.reports-visual .table-wrap{border-radius:16px;background:var(--surface-container);border:1px solid var(--outline);max-width:100%}
 body.reports-visual thead th{padding:16px;font-size:11px;line-height:1.5;background:var(--surface-container-high)}
+/* Ordenação: o botão dentro do th herda a aparência do cabeçalho; a célula inteira continua clicável. */
+th[data-ordem]{cursor:pointer;user-select:none}
+.ordenar-coluna{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:inherit;line-height:inherit;cursor:pointer;user-select:none}
 body.reports-visual tbody td{padding:16px;line-height:1.6}
 body.reports-visual .paginacao-entregas{padding-top:16px;flex-wrap:wrap;line-height:1.5}
 body.reports-visual .notice{border-radius:16px;background:var(--warning-container);color:var(--on-surface);border-color:var(--outline);line-height:1.7}

@@ -103,7 +103,38 @@ describe('reports.html — overlay pelo script comum e ternário simplificado', 
     }
   });
 
-  test('controle: as nove tabelas com <thead> preenchido por script continuam como estão (candidatas a falso positivo, não tratadas)', () => {
-    assert.equal((html.match(/<thead id="cabecalho-[a-zA-Z]+"><\/thead>/g) || []).length, 9);
+  // S5256 (29/11/2026): as nove tabelas passaram a trazer o cabeçalho estático; a paridade com o render está em
+  // relatorios-cabecalho-acessivel.test.js. Este controle confere cada tabela pelo identificador.
+  const CABECALHOS_S5256 = ['estoque', 'proximoVencimento', 'vencidos', 'episEntregues', 'auditoriaSolicitacoes', 'auditoriaReprovadas', 'auditoriaLog', 'auditoriaCaVencidos', 'fiscalPacotes'];
+  const problemasDosCabecalhos = (texto) => {
+    const problemas = [];
+    for (const id of CABECALHOS_S5256) {
+      const achados = [...texto.matchAll(new RegExp(`<thead id="cabecalho-${id}">([\\s\\S]*?)</thead>`, 'g'))];
+      if (achados.length !== 1) { problemas.push(`${id}: ${achados.length} ocorrências`); continue; }
+      const linha = /^<tr>((?:<th>[^<]*<\/th>)+)<\/tr>$/.exec(achados[0][1]);
+      if (!linha) { problemas.push(`${id}: sem uma linha só de <th>`); continue; }
+      const rotulos = [...linha[1].matchAll(/<th>([^<]*)<\/th>/g)].map((m) => m[1].trim());
+      if (rotulos.some((r) => r === '')) problemas.push(`${id}: <th> vazio`);
+    }
+    const ids = [...texto.matchAll(/<thead id="cabecalho-([a-zA-Z]+)">/g)].map((m) => m[1]);
+    if (JSON.stringify([...ids].sort()) !== JSON.stringify([...CABECALHOS_S5256].sort())) problemas.push(`identificadores: ${ids.join(',')}`);
+    return problemas;
+  };
+
+  test('controle: as nove tabelas S5256 trazem, cada uma pelo seu identificador, uma linha de cabeçalho com <th> não vazios', () => {
+    assert.deepEqual(problemasDosCabecalhos(html), []);
+    assert.equal((html.match(/<thead id="cabecalho-[a-zA-Z]+"><\/thead>/g) || []).length, 0, 'nenhum cabeçalho vazio');
+  });
+
+  test('controle negativo: cabeçalho ausente, vazio, com <th> vazio ou duplicado reprova', () => {
+    const ausente = html.replace(/<thead id="cabecalho-vencidos">[\s\S]*?<\/thead>/, '');
+    assert.ok(problemasDosCabecalhos(ausente).some((p) => p.startsWith('vencidos: 0')), 'ausente');
+    const vazio = html.replace(/<thead id="cabecalho-auditoriaLog">[\s\S]*?<\/thead>/, '<thead id="cabecalho-auditoriaLog"></thead>');
+    assert.ok(problemasDosCabecalhos(vazio).some((p) => p.startsWith('auditoriaLog: sem uma linha')), 'vazio');
+    const thVazio = html.replace('<thead id="cabecalho-fiscalPacotes"><tr><th>Pacote</th>', '<thead id="cabecalho-fiscalPacotes"><tr><th> </th>');
+    assert.ok(problemasDosCabecalhos(thVazio).includes('fiscalPacotes: <th> vazio'), 'th vazio');
+    const bloco = /<thead id="cabecalho-estoque">[\s\S]*?<\/thead>/.exec(html)[0];
+    const duplicado = html.replace(bloco, bloco + bloco);
+    assert.ok(problemasDosCabecalhos(duplicado).some((p) => p.startsWith('estoque: 2')), 'duplicado');
   });
 });
