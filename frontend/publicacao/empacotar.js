@@ -29,6 +29,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { urlsDeCss } = require('./css-referencias');
 
 // Mesma ordem do sort() padrão (S2871); localeCompare mudaria a lista publicada.
 const compararComoTexto = (a, b) => { const x = String(a); const y = String(b); if (x < y) return -1; return x > y ? 1 : 0; };
@@ -113,10 +114,6 @@ function validarEntradas(arquivos, raiz) {
 function valoresDoAtributo(html, tag, atributo) {
   const re = new RegExp(`<${tag}\\b[^>]*?\\s${atributo}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'gi');
   return [...html.matchAll(re)].map((m) => m[1] ?? m[2] ?? m[3]);
-}
-
-function urlsDeCss(css) {
-  return [...css.matchAll(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi)].map((m) => m[2]);
 }
 
 // Referência local -> caminho relativo à raiz do pacote (null se externa ou vazia).
