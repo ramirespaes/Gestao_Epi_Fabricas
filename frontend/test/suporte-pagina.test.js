@@ -516,3 +516,34 @@ describe('S9383 (lote 04) — rejeição inesperada ao abrir o chamado e ao rele
     assert.equal(pg.texto('supChamadosEstado').includes(S(pg).TEXTOS.FALHA_LISTA), true);
   });
 });
+
+describe('S6850 — o título do detalhe do chamado nunca fica vazio', () => {
+  const abrirDetalhe = async (protocolo) => {
+    const detalhe = { status: 200, corpo: { status: 'ok', chamado: chamado({ protocolo }), mensagens: [], historico: [] } };
+    const pg = await pronta({ itens: [chamado()], rotas: { 'GET /suporte/chamados/11': detalhe } });
+    await pg.el('supChamados').querySelector('[data-chamado="11"]').disparar('click');
+    await pg.esperar();
+    assert.equal(pg.el('supDetalheModal').classList.contains('open'), true, 'o detalhe abre');
+    return pg;
+  };
+
+  test('o HTML já traz um título estático no modal oculto, rotulando o diálogo', () => {
+    const html = semComentariosHtml(lerArquivo(ARQUIVO));
+    const titulo = /<h2 id="supDetProtocolo"[^>]*>([^<]*)<\/h2>/.exec(html);
+    assert.ok(titulo, 'h2#supDetProtocolo presente');
+    assert.equal(titulo[1].trim(), 'Chamado');
+    assert.match(html, /<div class="modal-overlay" id="supDetalheModal" role="dialog" aria-modal="true" aria-labelledby="supDetProtocolo">/);
+  });
+
+  test('protocolo válido aparece exatamente como vem do servidor', async () => {
+    const pg = await abrirDetalhe('SUP-2026-000011');
+    assert.equal(pg.texto('supDetProtocolo'), 'SUP-2026-000011');
+  });
+
+  for (const [nome, protocolo] of [['vazio', ''], ['só espaços', '   '], ['só tabulação e quebra de linha', '\t\n']]) {
+    test(`protocolo ${nome}: o título usa "Chamado"`, async () => {
+      const pg = await abrirDetalhe(protocolo);
+      assert.equal(pg.texto('supDetProtocolo'), 'Chamado');
+    });
+  }
+});
