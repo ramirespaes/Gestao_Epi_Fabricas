@@ -202,7 +202,7 @@
               <button class="filled-btn" id="exportar-estoque" type="button"><span class="material-symbols-outlined">download</span>Exportar relatório</button>
             </div>
             <div class="filters-grid" id="filtros-estoque" role="search" aria-label="Filtrar o relatório de estoque"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-estoque"></thead><tbody id="corpo-estoque"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-estoque"><tr><th>Material</th><th>Tipo</th><th>CA</th><th>Lote</th><th>Data de entrada</th><th>Quantidade entrada</th><th>Disponível no lote</th><th>Estoque mínimo</th><th>Status</th></tr></thead><tbody id="corpo-estoque"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-estoque" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-estoque" aria-live="polite"></span>
@@ -224,7 +224,7 @@
               <button class="filled-btn" id="exportar-proximoVencimento" type="button"><span class="material-symbols-outlined">download</span>Exportar</button>
             </div>
             <div class="filters-grid" id="filtros-proximoVencimento" role="search" aria-label="Filtrar EPIs próximos do vencimento"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-proximoVencimento"></thead><tbody id="corpo-proximoVencimento"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-proximoVencimento"><tr><th>Funcionário</th><th>Setor</th><th>EPI</th><th>CA</th><th>Data da entrega</th><th>Validade de uso</th><th>Dias restantes</th><th>Status</th></tr></thead><tbody id="corpo-proximoVencimento"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-proximoVencimento" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-proximoVencimento" aria-live="polite"></span>
@@ -246,7 +246,7 @@
               <button class="filled-btn" id="exportar-vencidos" type="button"><span class="material-symbols-outlined">download</span>Exportar</button>
             </div>
             <div class="filters-grid" id="filtros-vencidos" role="search" aria-label="Filtrar itens vencidos"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-vencidos"></thead><tbody id="corpo-vencidos"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-vencidos"><tr><th>Funcionário</th><th>Setor</th><th>EPI</th><th>CA</th><th>Data da entrega</th><th>Validade de uso</th><th>Dias vencidos</th><th>Status</th></tr></thead><tbody id="corpo-vencidos"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-vencidos" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-vencidos" aria-live="polite"></span>
@@ -268,7 +268,7 @@
               <button class="filled-btn" id="exportar-episEntregues" type="button"><span class="material-symbols-outlined">download</span>Exportar</button>
             </div>
             <div class="filters-grid" id="filtros-episEntregues" role="search" aria-label="Filtrar EPIs entregues"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-episEntregues"></thead><tbody id="corpo-episEntregues"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-episEntregues"><tr><th>Funcionário</th><th>Setor</th><th>EPI</th><th>CA</th><th>Quantidade</th><th>Data da entrega</th><th>Entregue por</th></tr></thead><tbody id="corpo-episEntregues"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-episEntregues" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-episEntregues" aria-live="polite"></span>
@@ -297,7 +297,7 @@
               <button class="filled-btn" id="exportar-auditoriaSolicitacoes" type="button"><span class="material-symbols-outlined">download</span>Exportar</button>
             </div>
             <div class="filters-grid" id="filtros-auditoriaSolicitacoes" role="search" aria-label="Filtrar Solicitações aprovadas pelo SST com entrega pendente"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-auditoriaSolicitacoes"></thead><tbody id="corpo-auditoriaSolicitacoes"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-auditoriaSolicitacoes"><tr><th>Pedido</th><th>Funcionário</th><th>EPI solicitado</th><th>Data da aprovação</th><th>Aprovado por</th><th>Dias em fila</th><th>Status</th></tr></thead><tbody id="corpo-auditoriaSolicitacoes"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-auditoriaSolicitacoes" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-auditoriaSolicitacoes" aria-live="polite"></span>
@@ -316,7 +316,7 @@
               <button class="filled-btn" id="exportar-auditoriaReprovadas" type="button"><span class="material-symbols-outlined">download</span>Exportar</button>
             </div>
             <div class="filters-grid" id="filtros-auditoriaReprovadas" role="search" aria-label="Filtrar Solicitações reprovadas pelo SST"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-auditoriaReprovadas"></thead><tbody id="corpo-auditoriaReprovadas"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-auditoriaReprovadas"><tr><th>Pedido</th><th>Funcionário</th><th>Item solicitado</th><th>Quantidade</th><th>Data da reprovação</th><th>Reprovado por</th><th>Motivo</th><th>Status</th></tr></thead><tbody id="corpo-auditoriaReprovadas"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-auditoriaReprovadas" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-auditoriaReprovadas" aria-live="polite"></span>
@@ -335,7 +335,7 @@
               <button class="filled-btn" id="exportar-auditoriaLog" type="button"><span class="material-symbols-outlined">download</span>Exportar log</button>
             </div>
             <div class="filters-grid" id="filtros-auditoriaLog" role="search" aria-label="Filtrar Log de ações — trilha de auditoria"></div>
-            <div class="table-wrap"><table><thead id="cabecalho-auditoriaLog"></thead><tbody id="corpo-auditoriaLog"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-auditoriaLog"><tr><th>Data / Hora</th><th>Usuário</th><th>Perfil</th><th>Ação</th><th>Referência</th><th>IP / Dispositivo</th></tr></thead><tbody id="corpo-auditoriaLog"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-auditoriaLog" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-auditoriaLog" aria-live="polite"></span>
@@ -351,7 +351,7 @@
                 </div>
               </div>
               <div class="modal-ca-corpo">
-                <div class="table-wrap"><table><thead id="cabecalho-auditoriaCaVencidos"></thead><tbody id="corpo-auditoriaCaVencidos"></tbody></table></div>
+                <div class="table-wrap"><table><thead id="cabecalho-auditoriaCaVencidos"><tr><th>Produto / EPI</th><th>CA</th><th>Validade do CA</th><th>Lote</th><th>Quantidade disponível</th></tr></thead><tbody id="corpo-auditoriaCaVencidos"></tbody></table></div>
                 <p id="modalCaResumo" role="status" aria-live="polite" style="font-size:12px;color:var(--on-surface-variant);margin:10px 0 14px"></p>
               </div>
               <div class="modal-ca-rodape">
@@ -398,7 +398,7 @@
                 <div><h2>Histórico de pacotes</h2><p>Pacotes já gerados: o conteúdo de cada um não muda depois de concluído.</p></div>
               </div>
             </div>
-            <div class="table-wrap"><table><thead id="cabecalho-fiscalPacotes"></thead><tbody id="corpo-fiscalPacotes"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="cabecalho-fiscalPacotes"><tr><th>Pacote</th><th>Período</th><th>Finalidade</th><th>Módulos</th><th>Gerado por</th><th>Gerado em</th><th>Status</th></tr></thead><tbody id="corpo-fiscalPacotes"></tbody></table></div>
             <div class="paginacao-entregas">
               <button id="anterior-fiscalPacotes" class="outlined-btn" type="button" disabled>Anterior</button>
               <span id="paginacao-fiscalPacotes" aria-live="polite"></span>
@@ -462,7 +462,12 @@
 
   function pintarCabecalho(id) {
     var cab = $('cabecalho-' + id);
+    // Se o foco estava num botão de ordenação deste cabeçalho, ele volta ao botão da mesma coluna depois de refazer.
+    var focado = document.activeElement && cab.contains(document.activeElement) ? document.activeElement.closest('th[data-coluna]') : null;
+    var coluna = focado ? focado.getAttribute('data-coluna') : null;
     cab.replaceChildren(R.render.cabecalho(document, id, estado[id].ordenacao));
+    var botao = coluna === null ? null : cab.querySelector('th[data-coluna="' + coluna + '"] button');
+    if (botao) botao.focus();
   }
 
   function pintarPaginacao(id, dados, quantidade) {
@@ -691,10 +696,7 @@
       var th = ev.target && ev.target.closest ? ev.target.closest('th[data-ordem]') : null;
       if (th) ordenarPor(id, th.getAttribute('data-ordem'));
     });
-    $('cabecalho-' + id).addEventListener('keydown', function (ev) {
-      var th = ev.target && ev.target.closest ? ev.target.closest('th[data-ordem]') : null;
-      if (th && ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ordenarPor(id, th.getAttribute('data-ordem')); }
-    });
+    // Enter e Espaço: o <button> de cada coluna já dispara este click (sem ouvinte de teclado, sem ordenação dupla).
     $('anterior-' + id).addEventListener('click', function () { if (estado[id].pagina > 1) { estado[id].pagina -= 1; carregar(id); } });
     $('proxima-' + id).addEventListener('click', function () { estado[id].pagina += 1; carregar(id); });
     if ($('exportar-' + id)) $('exportar-' + id).addEventListener('click', function () { exportar(id); });

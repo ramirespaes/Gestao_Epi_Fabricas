@@ -301,17 +301,53 @@ describe('Relatórios — página (DOM simulado, sessão e permissões reais)', 
     await abrirAba(pg, 'proximoVencimento');
     const ordem = () => [...new URL(consultas(pg, 'proximo-vencimento').at(-1).url).searchParams.entries()].filter(([k]) => k === 'ordem' || k === 'direcao').flat();
     assert.deepEqual(ordem(), ['ordem', 'dias', 'direcao', 'asc']);
-    await pg.consulta('#cabecalho-proximoVencimento th[data-ordem="setor"]')[0].disparar('click');
+    const botaoSetor = () => pg.consulta('#cabecalho-proximoVencimento th[data-ordem="setor"] button')[0];
+    const antes = consultas(pg, 'proximo-vencimento').length;
+    await botaoSetor().disparar('click');
     await pg.esperar();
     await pg.esperar();
     assert.deepEqual(ordem(), ['ordem', 'setor', 'direcao', 'asc']);
-    await pg.consulta('#cabecalho-proximoVencimento th[data-ordem="setor"]')[0].disparar('click');
+    assert.equal(consultas(pg, 'proximo-vencimento').length, antes + 1, 'um clique, uma consulta');
+    await botaoSetor().disparar('click');
     await pg.esperar();
     await pg.esperar();
     assert.deepEqual(ordem(), ['ordem', 'setor', 'direcao', 'desc']);
+    assert.equal(consultas(pg, 'proximo-vencimento').length, antes + 2);
     const th = pg.consulta('#cabecalho-proximoVencimento th[data-ordem="setor"]')[0];
     assert.equal(th.getAttribute('aria-sort'), 'descending');
     assert.ok(th.textContent.includes('▼'));
+    assert.equal(pg.consulta('#cabecalho-proximoVencimento [aria-sort]').length, 1, 'aria-sort só no cabeçalho ativo');
+    assert.equal(pg.consulta('#cabecalho-proximoVencimento tr').length, 1, 'o cabeçalho estático foi substituído, não somado');
+  });
+
+  test('depois de ordenar, o foco volta ao botão da mesma coluna; sem foco no cabeçalho, o foco não é tomado', async () => {
+    const pg = await pronta();
+    await abrirAba(pg, 'proximoVencimento');
+    const botao = (ordem) => pg.consulta(`#cabecalho-proximoVencimento th[data-ordem="${ordem}"] button`)[0];
+    const anterior = botao('setor');
+    anterior.focus();
+    await anterior.disparar('click');
+    await pg.esperar();
+    await pg.esperar();
+    const atual = botao('setor');
+    assert.notEqual(atual, anterior, 'o cabeçalho foi refeito');
+    assert.equal(atual.ownerDocument.activeElement, atual, 'o foco está no botão novo da mesma coluna');
+    const busca = pg.consulta('#filtros-proximoVencimento input')[0];
+    busca.focus();
+    await pg.consulta('#filtros-proximoVencimento [data-acao-relatorio="filtrar"]')[0].disparar('click');
+    await pg.esperar();
+    await pg.esperar();
+    assert.equal(busca.ownerDocument.activeElement, busca, 'recarga sem foco no cabeçalho não move o foco');
+  });
+
+  test('Enter e Espaço ficam com o botão nativo: keydown no cabeçalho não ordena nem consulta', async () => {
+    const pg = await pronta();
+    await abrirAba(pg, 'proximoVencimento');
+    const antes = consultas(pg, 'proximo-vencimento').length;
+    const alvo = pg.consulta('#cabecalho-proximoVencimento th[data-ordem="setor"] button')[0];
+    for (const key of ['Enter', ' ']) await alvo.disparar('keydown', { key });
+    await pg.esperar();
+    assert.equal(consultas(pg, 'proximo-vencimento').length, antes);
   });
 
   test('vazio e erro têm textos próprios; 403 vira a mensagem de permissão', async () => {

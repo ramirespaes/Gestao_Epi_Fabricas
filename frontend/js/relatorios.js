@@ -696,10 +696,10 @@
       return no(doc, 'tr', {}, a.colunas.map(function (c, i) {
         if (!c.ordem) return no(doc, 'th', { 'data-coluna': String(i) }, [c.rotulo]);
         var ativa = c.ordem === o.ordem && (c.rotulo !== 'Status' || a.colunas.filter(function (x) { return x.ordem === o.ordem; })[0] === c);
-        var seta = ativa ? (o.direcao === 'asc' ? ' ▲' : ' ▼') : '';
-        return no(doc, 'th', {
-          'data-ordem': c.ordem, 'data-coluna': String(i), role: 'button', tabindex: '0', style: 'cursor:pointer;user-select:none', 'aria-sort': ativa ? (o.direcao === 'asc' ? 'ascending' : 'descending') : 'none',
-        }, [c.rotulo + seta]);
+        var crescente = o.direcao === 'asc';
+        // th mantém o papel de cabeçalho de coluna; a ordenação é o botão. A seta fica fora do nome acessível (aria-sort já informa).
+        var botao = no(doc, 'button', { type: 'button', class: 'ordenar-coluna' }, [c.rotulo, ativa ? no(doc, 'span', { 'aria-hidden': 'true' }, [crescente ? ' ▲' : ' ▼']) : null]);
+        return no(doc, 'th', { 'data-ordem': c.ordem, 'data-coluna': String(i), 'aria-sort': ativa ? (crescente ? 'ascending' : 'descending') : null }, [botao]);
       }));
     },
     mensagem: function (doc, id, textoMensagem) {
