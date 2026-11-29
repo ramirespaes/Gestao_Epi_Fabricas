@@ -151,7 +151,7 @@
                   <span class="account-photo-status" aria-hidden="true">Em integração</span>
                 </div>
                 <div class="account-meta">
-                  <h3 id="contaNome"></h3>
+                  <h3 id="contaNome">Nome da conta</h3>
                   <p id="contaContato"></p>
                   <div class="account-tags">
                     <span class="badge" id="contaPerfil"></span>
@@ -417,7 +417,7 @@
 
   function preencher() {
     $('contaIniciais').textContent = C.render.iniciais(conta.nome);
-    $('contaNome').textContent = conta.nome || '—';
+    $('contaNome').textContent = conta.nome || 'Nome não disponível';
     $('contaContato').textContent = C.render.contato(conta);
     $('contaPerfil').textContent = C.render.rotuloPerfil(conta.perfil) || '—';
     var s = C.render.situacao(conta.ativo);

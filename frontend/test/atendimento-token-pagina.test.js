@@ -546,6 +546,7 @@ describe('Dispositivos', () => {
       await pg.esperar();
       await pg.clicar('botaoConfirmar');
       assert.equal(pg.visivel('modalConfirmar'), true);
+      assert.match(pg.texto('tituloModalConfirmar'), /Revogar "Tablet Portaria"\?/);
       assert.match(aviso(pg, 'avisoModalConfirmar'), /Tente novamente/);
       assert.equal(pg.el('botaoConfirmar').disabled, false);
     });
@@ -730,6 +731,7 @@ describe('Ativação e QR', () => {
     await escolher(pg, 1);
     await pg.clicar('botaoGerarAtivacao');
     assert.equal(pg.visivel('modalConfirmar'), true);
+    assert.match(pg.texto('tituloModalConfirmar'), /Gerar nova ativação para "Tablet Portaria"\?/);
     assert.match(pg.texto('corpoModalConfirmar'), /credencial atual é substituída/);
     assert.equal(chamadasDe(pg, 'POST /atendimento-token/dispositivos/1/ativacao').length, 0);
     await pg.clicar('botaoCancelarConfirmar');
@@ -1441,6 +1443,14 @@ describe('segurança e isolamento', () => {
 });
 
 describe('responsividade e acessibilidade da marcação', () => {
+  test('S6850: a confirmação oculta já tem título acessível antes de qualquer script', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const html = fs.readFileSync(path.join(__dirname, '..', PAGINA), 'utf8');
+    assert.match(html, /id="modalConfirmar"[^>]*aria-hidden="true"[^>]*aria-labelledby="tituloModalConfirmar"/);
+    assert.match(html, /<h2 id="tituloModalConfirmar"[^>]*>Confirmação<\/h2>/);
+  });
+
   test('o HTML traz viewport, tema, rótulos nos campos e papéis de alerta nos erros', () => {
     const fs = require('node:fs');
     const path = require('node:path');
