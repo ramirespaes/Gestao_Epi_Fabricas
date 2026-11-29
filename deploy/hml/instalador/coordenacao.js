@@ -60,7 +60,7 @@ function normalizar(estado, agora, idadeMaximaMs) {
   if (estado === null || typeof estado !== 'object' || Array.isArray(estado)) return desconhecido('estado de coordenação ausente ou malformado');
   if (!SITUACOES.has(estado.situacao) || emBranco(estado.origem)) return desconhecido('estado de coordenação malformado');
   if (estado.situacao === 'LIVRE') {
-    const consultado = typeof estado.consultadoEm === 'string' ? Date.parse(estado.consultadoEm) : NaN;
+    const consultado = typeof estado.consultadoEm === 'string' ? Date.parse(estado.consultadoEm) : Number.NaN;
     if (Number.isNaN(consultado) || consultado > agora + TOLERANCIA_FUTURO_MS || agora - consultado > idadeMaximaMs) {
       return desconhecido(`${estado.origem}: consulta sem horário válido ou antiga`);
     }

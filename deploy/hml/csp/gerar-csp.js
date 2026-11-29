@@ -117,7 +117,7 @@ function gerarCsp({ raiz, perfil, arquivos } = {}) {
       totalManipuladores += 1;
       manipuladores.add(hash(decodificar(m[1] ?? m[2])));
     }
-    if (/\b(?:href|action|formaction|src)\s*=\s*["']?\s*javascript:/i.test(resto)) problemas.push({ codigo: 'JAVASCRIPT_URL', mensagem: `${rel} usa javascript: em link ou formulário, que a CSP bloqueia` });
+    if (/\b(?:href|action|formaction|src)\s*=\s*(?:["']\s*)?javascript:/i.test(resto)) problemas.push({ codigo: 'JAVASCRIPT_URL', mensagem: `${rel} usa javascript: em link ou formulário, que a CSP bloqueia` });
     for (const { tipo, url } of usosExternos(html)) {
       const origem = origemDe(url);
       const chave = `${tipo}|${origem}`;

@@ -153,7 +153,7 @@ function formatarMonitoramento(r) {
 function lerUmaskDoProcesso() {
   try {
     const m = fs.readFileSync('/proc/self/status', 'utf8').match(/^Umask:\s*([0-7]{3,4})\s*$/m);
-    return m === null ? null : parseInt(m[1], 8) & 0o777;
+    return m === null ? null : Number.parseInt(m[1], 8) & 0o777;
   } catch { return null; }
 }
 

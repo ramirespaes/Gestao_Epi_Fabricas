@@ -33,6 +33,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { urlsDeCss } = require('./css-referencias');
 
 // Mesma ordem do sort() padrão (S2871); localeCompare mudaria o manifesto.
 const compararComoTexto = (a, b) => { const x = String(a); const y = String(b); if (x < y) return -1; return x > y ? 1 : 0; };
@@ -131,7 +132,7 @@ function valoresDoAtributo(html, tag, atributo) {
 }
 
 function referenciasDeCss(css) {
-  const urls = [...css.matchAll(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi)].map((m) => m[2]);
+  const urls = urlsDeCss(css);
   const imports = [...css.matchAll(/@import\s+(?!url\()["']([^"']+)["']/gi)].map((m) => m[1]);
   return [...urls, ...imports];
 }

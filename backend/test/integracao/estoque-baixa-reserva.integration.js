@@ -236,14 +236,18 @@ describe('baixa de estoque e reserva lógica — PostgreSQL real', () => {
         try {
           await outra.query('BEGIN');
           await outra.query("SET LOCAL lock_timeout = '1500ms'");
-          await outra.query('SELECT 1 FROM estoque_lotes WHERE id = $1 FOR UPDATE', [loteId]);
+          // Se a baixa segurasse o lote, este FOR UPDATE estouraria o lock_timeout (55P03) e o teste falharia.
+          const travado = await outra.query('SELECT 1 FROM estoque_lotes WHERE id = $1 FOR UPDATE', [loteId]);
+          assert.equal(travado.rowCount, 1, 'a outra sessão trava o lote enquanto a baixa espera o par');
           await outra.query('COMMIT');
         } finally {
           await outra.query('ROLLBACK').catch(() => {});
           outra.release();
         }
+        assert.equal(await operacoesDeBaixa(loteId), 0, 'a baixa ainda espera o par');
         await segurando.query('COMMIT');
         await espera;
+        assert.equal(await operacoesDeBaixa(loteId), 1, 'liberado o par, a baixa conclui');
       } finally {
         await segurando.query('ROLLBACK').catch(() => {});
         segurando.release();
