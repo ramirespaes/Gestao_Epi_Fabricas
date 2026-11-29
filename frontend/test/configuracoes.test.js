@@ -198,6 +198,11 @@ describe('página Configurações (inspeção estática)', () => {
   const html = ler('pages/config.html');
   const codigo = semComentarios(html);
 
+  test('S6850: o nome da conta tem título inicial acessível dentro do conteúdo protegido', () => {
+    assert.match(html, /<div id="conteudoProtegido" style="display:none">/);
+    assert.match(html, /<h3 id="contaNome">Nome da conta<\/h3>/);
+  });
+
   test('é página integrada: tema no <head>, scripts reais, sem db-api, main.js legado, CDN, login simulado nem seed', () => {
     const head = html.slice(0, html.indexOf('</head>'));
     assert.match(head, /<script src="\.\.\/js\/tema\.js"><\/script>/);
@@ -302,6 +307,27 @@ function montarPagina({ acesso = ACESSO, me = ME } = {}) {
 }
 
 describe('página Configurações (DOM simulado)', () => {
+  test('falha no carregamento e HTTP 401 não expõem o conteúdo da conta', async () => {
+    for (const status of [500, 401]) {
+      servidor(resposta(status, { status: 'error', codigo: status === 401 ? 'SESSAO_INVALIDA' : 'ERRO_INTERNO' }));
+      const pg = montarPagina();
+      await pg.esperar();
+      assert.notEqual(pg.el('conteudoProtegido').style.display, 'block', String(status));
+      assert.equal(pg.sandbox.encerrada === true, status === 401, String(status));
+    }
+  });
+
+  for (const [cenario, nome] of [['ausente', undefined], ['vazio', ''], ['somente espaços', '   ']]) {
+    test(`S6850: nome ${cenario} usa fallback descritivo antes de exibir a conta`, async () => {
+      const usuario = { ...ME.contexto.usuario, nome };
+      servidor(resposta(200, { ...ME, contexto: { ...ME.contexto, usuario } }));
+      const pg = montarPagina();
+      await pg.esperar();
+      assert.equal(pg.el('contaNome').textContent, 'Nome não disponível');
+      assert.equal(pg.el('conteudoProtegido').style.display, 'block');
+    });
+  }
+
   test('carrega a conta real da sessão: resumo, campos editáveis preenchidos, controles da aparência no estado persistido; nada de seed', async () => {
     servidor((c) => (c.caminho === '/api/auth/global/me' ? resposta(200, { ...ME, identidade: { ...ME.identidade, telefone: '(47) 99999-0001', tema: 'escuro', modoVisual: 'tritanopia' } }) : resposta(200, { status: 'ok' })));
     const pg = montarPagina();
