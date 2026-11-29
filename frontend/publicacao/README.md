@@ -44,6 +44,8 @@ Acrescentar um arquivo à allowlist é uma decisão de segurança e passa por re
 
 O Painel Privado tem empacotador e allowlist independentes: `empacotar-painel.js` e `allowlist-painel.json`. O módulo não importa o empacotador do cliente, e uma mudança em um nunca altera o outro.
 
+**Dependência comum (S8786, 29/11/2026).** Os dois empacotadores usam `css-referencias.js` só para ler as referências `url(...)` das folhas de estilo (mesmo resultado da expressão anterior, em tempo linear). O módulo é puro: sem estado entre chamadas, sem efeitos colaterais e sem dependências. Não é publicado e não entra em nenhuma allowlist. Mudá-lo afeta os dois pacotes; por isso só muda com o teste de equivalência (`test/sonar-c02.test.js`) e a regressão de publicação dos dois empacotadores.
+
 ```bash
 cd frontend
 npm run publicacao:empacotar-painel -- --saida <diretório novo ou vazio, fora de frontend/>

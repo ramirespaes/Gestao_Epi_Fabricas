@@ -473,8 +473,8 @@
     }
 
     function esperaDaResposta(r) {
-      var s = parseInt(r.headers && typeof r.headers.get === 'function' ? r.headers.get('Retry-After') : null, 10);
-      return Math.min(Math.max(isNaN(s) ? IMAGEM_ESPERA_PADRAO_S : s, 1), IMAGEM_ESPERA_MAXIMA_S);
+      var s = Number.parseInt(r.headers && typeof r.headers.get === 'function' ? r.headers.get('Retry-After') : null, 10);
+      return Math.min(Math.max(Number.isNaN(s) ? IMAGEM_ESPERA_PADRAO_S : s, 1), IMAGEM_ESPERA_MAXIMA_S);
     }
 
     function lerFotografia(r) {

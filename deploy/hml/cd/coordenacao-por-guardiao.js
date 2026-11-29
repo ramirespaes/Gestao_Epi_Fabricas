@@ -102,7 +102,7 @@ function obterEmissorDeAutorizacoes() {
   if (emissorEntregue) throw recusaDeAutorizacao('AUTORIZACAO_EMISSOR_INDISPONIVEL');
   emissorEntregue = true;
   const emitir = ({ id, commit, rotulo, releaseSha256, expiraEm, consultar } = {}) => {
-    const expiraEmMs = typeof expiraEm === 'string' ? Date.parse(expiraEm) : NaN;
+    const expiraEmMs = typeof expiraEm === 'string' ? Date.parse(expiraEm) : Number.NaN;
     const valida = typeof id === 'string' && FORMATO_ID.test(id) && typeof commit === 'string' && FORMATO_COMMIT.test(commit) && texto(rotulo)
       && hashValido(releaseSha256) && Number.isFinite(expiraEmMs) && expiraEmMs > Date.now() && instanciaVigente(consultar);
     if (!valida) throw recusaDeAutorizacao('AUTORIZACAO_RECUSADA');

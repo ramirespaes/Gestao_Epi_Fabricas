@@ -241,7 +241,7 @@
     }
     return true;
   }
-  function inteiroPositivo(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v > 0; }
+  function inteiroPositivo(v) { return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v && v > 0; }
 
   /**
    * Aceita só o formato exato do backend; qualquer desvio é "sem
