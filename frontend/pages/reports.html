@@ -56,7 +56,6 @@
   </div>
 </div>
 
-<div class="mobile-overlay" onclick="closeMobileMenu()"></div>
 <div class="mobile-topbar">
     <div class="mobile-topbar-icon">safety_check</div>
     <span class="mobile-topbar-title">Gestão de EPIs</span>
@@ -513,7 +512,7 @@
     if (id === 'estoque') pintarEstoqueResumo(d);
     pintarCabecalho(id);
     if (!itens.length) {
-      pintarCorpo(id, [R.render.mensagem(document, id, R.modelo.comFiltro(id, e.filtro) ? R.ABAS[id].vazio : R.ABAS[id].vazio)]);
+      pintarCorpo(id, [R.render.mensagem(document, id, R.ABAS[id].vazio)]);
     } else {
       pintarCorpo(id, itens.map(function (l) { return R.render.linha(document, id, l); }));
     }
