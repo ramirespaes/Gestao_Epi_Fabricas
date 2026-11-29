@@ -75,7 +75,7 @@
     #conteudoProtegido button:disabled{background:var(--surface-container-high);color:var(--on-surface-variant);border:0.5px solid var(--outline-variant);opacity:.6;filter:grayscale(1);cursor:not-allowed}
     /* K7 — melhorias visuais (só apresentação; textos, dados e permissões não mudam). */
     /* Ícones por atributo: o glifo vem do CSS, então o texto do botão (e o que o leitor de tela lê) não recebe o nome do ícone. */
-    [data-icone]::before{content:attr(data-icone);content:attr(data-icone) / "";font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;direction:ltr;font-feature-settings:'liga';-webkit-font-feature-settings:'liga';flex:none}
+    [data-icone]::before{content:attr(data-icone);content:attr(data-icone) / "";font-family:'Material Symbols Outlined', serif;font-weight:400;font-style:normal;font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;direction:ltr;font-feature-settings:'liga';-webkit-font-feature-settings:'liga';flex:none}
     h3[data-icone]{display:flex;align-items:center;gap:8px}
     h3[data-icone]::before{color:var(--primary);font-size:20px}
     /* Botões secundários e de ação: mesma família do chip aprovado "Histórico por funcionário" (pílula tonal azul, ícone à frente). */
@@ -170,7 +170,6 @@
   </div>
 </div>
 
-<div class="mobile-overlay" onclick="closeMobileMenu()"></div>
 <div class="mobile-topbar">
     <div class="mobile-topbar-icon">safety_check</div>
     <span class="mobile-topbar-title">Gestão de EPIs</span>

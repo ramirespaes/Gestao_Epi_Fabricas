@@ -51,7 +51,6 @@
   </div>
 </div>
 
-<div class="mobile-overlay" onclick="closeMobileMenu()"></div>
 <div class="mobile-topbar">
     <div class="mobile-topbar-icon">safety_check</div>
     <span class="mobile-topbar-title">Gestão de EPIs</span>
@@ -717,14 +716,14 @@
 
   $('tiposCorpo').addEventListener('change', function (evento) {
     var alvo = evento.target;
-    var id = alvo && alvo.getAttribute ? Number(alvo.getAttribute('data-tipo-id')) : NaN;
+    var id = alvo && alvo.getAttribute ? Number(alvo.getAttribute('data-tipo-id')) : Number.NaN;
     if (!podeEditar || !id) return;
     escolhas[id] = String(alvo.value || '');
   });
 
   $('matrizCorpo').addEventListener('change', function (evento) {
     var alvo = evento.target;
-    var id = alvo && alvo.getAttribute ? Number(alvo.getAttribute('data-material-id')) : NaN;
+    var id = alvo && alvo.getAttribute ? Number(alvo.getAttribute('data-material-id')) : Number.NaN;
     if (!podeEditar || !id) return;
     marcados = marcados.filter(function (m) { return m !== id; });
     if (alvo.checked) marcados.push(id);

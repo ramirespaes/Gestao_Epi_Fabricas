@@ -105,14 +105,14 @@
       width:42px;height:42px;border-radius:12px;
       background:var(--primary);color:#fff;
       display:grid;place-items:center;font-size:22px;
-      font-family:'Material Symbols Outlined';
+      font-family:'Material Symbols Outlined', serif;
     }
 
     .brand-title{font-family:var(--font-brand);font-size:16px;font-weight:500;letter-spacing:-0.3px}
     .brand-sub{font-size:12px;color:var(--on-surface-variant);margin-top:2px}
     /* O rótulo de versão não é exibido no cabeçalho do menu. */
     .sidebar .brand-sub{display:none}
-    .sidebar-toggle-btn{width:42px;height:42px;border:none;border-radius:21px;background:var(--surface);border:1px solid var(--outline-variant);color:var(--on-surface);cursor:pointer;display:grid;place-items:center;font-family:'Material Symbols Outlined';font-size:22px;flex-shrink:0}
+    .sidebar-toggle-btn{width:42px;height:42px;border-radius:21px;background:var(--surface);border:1px solid var(--outline-variant);color:var(--on-surface);cursor:pointer;display:grid;place-items:center;font-family:'Material Symbols Outlined', serif;font-size:22px;flex-shrink:0}
 
     .nav{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding-bottom:28px}
     .nav-section{font-size:11px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--on-surface-variant);padding:14px 10px 4px;margin-top:4px}
@@ -125,7 +125,7 @@
     .nav a:hover{background:var(--surface-container-high)}
     .nav a.active{background:var(--primary-container);color:var(--primary);font-weight:500}
     .nav .material-symbols-outlined{font-size:20px}
-    .nav-icon{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-family:'Material Symbols Outlined';font-size:16px;color:#fff;flex-shrink:0;}
+    .nav-icon{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-family:'Material Symbols Outlined', serif;font-size:16px;color:#fff;flex-shrink:0;}
     .nav-icon.blue{background:#007AFF}.nav-icon.green{background:#34C759}.nav-icon.orange{background:#FF9500}
     .nav-icon.red{background:#FF3B30}.nav-icon.indigo{background:#5856D6}.nav-icon.teal{background:#5AC8FA}
     .nav-icon.pink{background:#FF2D55}.nav-icon.purple{background:#AF52DE}.nav-icon.brown{background:#A2845E}
@@ -145,7 +145,6 @@
       right:18px;
       width:48px;
       height:48px;
-      border:none;
       border-radius:24px;
       background:rgba(255,255,255,.14);
       border:1px solid rgba(255,255,255,.18);
@@ -153,7 +152,7 @@
       cursor:pointer;
       display:none;
       place-items:center;
-      font-family:'Material Symbols Outlined';
+      font-family:'Material Symbols Outlined', serif;
       font-size:24px;
       z-index:2;
     }
@@ -223,7 +222,7 @@
     .card-title{display:flex;align-items:flex-start;gap:12px}
     .card-icon{
       width:44px;height:44px;border-radius:16px;background:var(--primary-container);
-      color:var(--primary);display:grid;place-items:center;font-family:'Material Symbols Outlined';font-size:24px;
+      color:var(--primary);display:grid;place-items:center;font-family:'Material Symbols Outlined', serif;font-size:24px;
     }
     .card-title h2{font-family:var(--font-brand);font-size:16px;font-weight:500;line-height:1.1;letter-spacing:-0.3px}
     .card-title p{font-size:13px;color:var(--on-surface-variant);margin-top:4px}
@@ -314,7 +313,7 @@
     .account-meta h3{font-family:var(--font-brand);font-size:22px;line-height:1.1}
     .account-meta p{font-size:13px;color:var(--on-surface-variant);margin-top:4px}
     .account-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-    .edit-icon-btn{width:46px;height:46px;border:none;border-radius:23px;background:var(--primary-container);color:var(--primary);cursor:pointer;display:grid;place-items:center;font-family:'Material Symbols Outlined';font-size:22px;box-shadow:var(--shadow)}
+    .edit-icon-btn{width:46px;height:46px;border:none;border-radius:23px;background:var(--primary-container);color:var(--primary);cursor:pointer;display:grid;place-items:center;font-family:'Material Symbols Outlined', serif;font-size:22px;box-shadow:var(--shadow)}
     .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
     .detail-item{background:var(--surface);border:1px solid var(--outline-variant);border-radius:18px;padding:14px 16px}
     .detail-item span{display:block;font-size:12px;color:var(--on-surface-variant);margin-bottom:6px}
@@ -428,7 +427,7 @@
     }
     .modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
     .modal-title{display:flex;align-items:flex-start;gap:12px}
-    .modal-close{width:40px;height:40px;border:none;border-radius:20px;background:var(--surface);color:var(--on-surface);cursor:pointer;font-family:'Material Symbols Outlined';font-size:20px;border:1px solid var(--outline-variant)}
+    .modal-close{width:40px;height:40px;border-radius:20px;background:var(--surface);color:var(--on-surface);cursor:pointer;font-family:'Material Symbols Outlined', serif;font-size:20px;border:1px solid var(--outline-variant)}
     .preview-note{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px dashed var(--outline);font-size:12px;color:var(--on-surface-variant)}
     .permission-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}
     .permission-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--outline-variant);border-radius:16px;background:var(--surface)}
@@ -478,7 +477,7 @@
     .permission-disabled{opacity:.46 !important;filter:grayscale(.12);pointer-events:none !important;cursor:not-allowed !important}
     .kpi-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
     .kpi-title{font-size:12px;font-weight:500;color:var(--on-surface-variant);max-width:140px;line-height:1.3}
-    .kpi-icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-family:'Material Symbols Outlined';font-size:20px}
+    .kpi-icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-family:'Material Symbols Outlined', serif;font-size:20px}
     .kpi-value{font-family:var(--font-brand);font-size:34px;line-height:1;font-weight:500;letter-spacing:-1px}
     .kpi-meta{font-size:12px;color:var(--on-surface-variant);margin-top:6px}
     .chart-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:20px}
@@ -940,7 +939,7 @@
     .email-template-card:hover { border-color: var(--primary); background: var(--primary-container); }
     .email-template-card.inactive { opacity: .5; }
     .email-template-top { display: flex; align-items: center; gap: 10px; }
-    .email-template-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-family:'Material Symbols Outlined'; font-size: 18px; flex-shrink: 0; }
+    .email-template-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-family:'Material Symbols Outlined', serif; font-size: 18px; flex-shrink: 0; }
     .email-template-name { font-size: 13px; font-weight: 500; color: var(--on-surface); }
     .email-template-desc { font-size: 11px; color: var(--on-surface-variant); line-height: 1.4; }
     .email-template-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
@@ -1066,7 +1065,7 @@
       border-radius: 9px;
       display: grid;
       place-items: center;
-      font-family: 'Material Symbols Outlined';
+      font-family: 'Material Symbols Outlined', serif;
       font-size: 18px;
       color: var(--on-primary);
       flex-shrink: 0;
