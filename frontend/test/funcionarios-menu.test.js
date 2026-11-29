@@ -159,9 +159,13 @@ describe('funcionarios.html — moldura padrão de navegação', () => {
     // E o campo de data efetiva da janela de situação (096): um bloco único dentro do corpo da janela de confirmação, que sem ele
     // volta à linha aprovada.
     const CORPO_APROVADO = '        <div class="modal-body"><p class="texto" id="cTexto"></p></div>';
-    const CORPO_COM_DATA = '        <div class="modal-body">\n          <p class="texto" id="cTexto"></p>\n          <div class="field" id="cCampoData" hidden>\n            <label for="cData" id="cDataRotulo"></label>\n            <input id="cData" class="input" type="date">\n            <div class="err" id="cDataErro"></div>\n          </div>\n        </div>';
+    const CORPO_COM_DATA = '        <div class="modal-body">\n          <p class="texto" id="cTexto"></p>\n          <div class="field" id="cCampoData" hidden>\n            <label for="cData" id="cDataRotulo">Data efetiva</label>\n            <input id="cData" class="input" type="date">\n            <div class="err" id="cDataErro"></div>\n          </div>\n        </div>';
     assert.equal(miolo[1].split(CORPO_COM_DATA).length - 1, 1, 'o campo de data efetiva aparece uma vez, na janela de situação');
-    const semAcrescimos = miolo[1].replace(CORPO_COM_DATA, CORPO_APROVADO).replace(FILTRO, '').replace(OLHO_ABRE, '              ').replace(OLHO_FECHA, '').replace(CONTADOR_COM_STATUS, CONTADOR_APROVADO).replace(PAGINACAO, '');
+    // C03 (29/11/2026, S6853 e InputWithoutLabelCheck), autorizado por Ramires: o rótulo de cData ganha o texto padrão "Data efetiva"
+    // (em CORPO_COM_DATA acima) e a busca #q ganha aria-label; sem eles, o miolo volta ao aprovado.
+    const BUSCA_ROTULADA = ' aria-label="Buscar colaboradores">';
+    assert.equal(miolo[1].split('placeholder="Buscar por nome, matrícula, setor, cargo ou GHE"' + BUSCA_ROTULADA).length - 1, 1, 'a busca rotulada aparece uma vez');
+    const semAcrescimos = miolo[1].replace(CORPO_COM_DATA, CORPO_APROVADO).replace(FILTRO, '').replace(OLHO_ABRE, '              ').replace(OLHO_FECHA, '').replace(CONTADOR_COM_STATUS, CONTADOR_APROVADO).replace(PAGINACAO, '').replace(BUSCA_ROTULADA, '>');
     assert.equal(sha(semAcrescimos), MIOLO_SHA);
     const principal = html.slice(html.indexOf('<main class="content">'), html.indexOf('</main>'));
     for (const id of ['estadoPagina', 'conteudoProtegido', 'toasts']) assert.ok(principal.includes(`id="${id}"`), `#${id} dentro de main.content`);
