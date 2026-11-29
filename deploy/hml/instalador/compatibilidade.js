@@ -57,7 +57,7 @@ function validarObservado(observado, agora, idadeMaximaMs) {
   if (!Array.isArray(observado.migrations) || !observado.migrations.every((n) => typeof n === 'string' && n !== '')
     || new Set(observado.migrations.map(semSql)).size !== observado.migrations.length) return invalido('migrations');
   if (!contratosValidos(observado.contratos)) return invalido('contratos (obrigatório, objeto vazio se não houver)');
-  const coletado = typeof observado.coletadoEm === 'string' ? Date.parse(observado.coletadoEm) : NaN;
+  const coletado = typeof observado.coletadoEm === 'string' ? Date.parse(observado.coletadoEm) : Number.NaN;
   if (Number.isNaN(coletado)) return invalido('coletadoEm');
   if (coletado > agora + TOLERANCIA_FUTURO_MS) return invalido('coletadoEm no futuro');
   if (agora - coletado > idadeMaximaMs) return [{ codigo: 'OBSERVADO_ANTIGO', mensagem: `estado observado coletado há mais de ${Math.round(idadeMaximaMs / 60000)} minutos` }];

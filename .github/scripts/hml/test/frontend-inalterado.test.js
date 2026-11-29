@@ -18,11 +18,12 @@ const PROTEGIDOS = {
   'deploy/hml/cd/s3-politica.modelo.json': 'ce87a8822db428c15db1ba2029b76c2824423f19e444620a34900245881a609d',
   'deploy/hml/cd/agente.config.exemplo.json': '2fdfb589a3b8f6d844979f1687272b63852ce5c803dbe66f7b9afee613e64c1c',
   'deploy/hml/instalador/ancora.js': '8aef3e40d69dc38b1ad0e59dd4819f071e4ad307f878888ea4b1d6d611ff8b30',
-  'deploy/hml/instalador/compatibilidade.js': '4f2509719fe4285a52c3e1a02923f2a639424742943727f961e3e8a48e92a90f',
+  // S7773 (29/11/2026): compatibilidade.js e coordenacao.js mudaram só por NaN -> Number.NaN, aprovado por Ramires.
+  'deploy/hml/instalador/compatibilidade.js': '13c9006da569a4a271f0f7092b53d709e430641d7ea91efb08906a535ed11c83',
   // 3B-2B-3B (D1): coordenacao.js e instalar-release.js mudaram só pela homologação do provedor do guardião.
   // 4C (D-H1 e D-H2): instalar-release.js mudou só pela adoção da primeira release do backend, pela confirmação dela e
   // pelo leitor da identidade do serviço.
-  'deploy/hml/instalador/coordenacao.js': '6db83ae382318b0a6f415de46de11b900f42d18a6b28387e9c99ca4d1f8db404',
+  'deploy/hml/instalador/coordenacao.js': '49040411b3cb721234879c627d7f65dfd4141690e51f882841abd4158cefabfb',
   'deploy/hml/instalador/erros.js': 'fed004c3471a32d1000b98ce070a78d22e8d5a43e601dc9b873f60216cc4b3ac',
   // Correção A (pedido 45240585273-1): instalar-release.js mudou só pela selagem do node_modules no preparo.
   // Correção B (B1): mudou só pela confirmação da recuperação sem reinício e pela leitura dessa confirmação.
