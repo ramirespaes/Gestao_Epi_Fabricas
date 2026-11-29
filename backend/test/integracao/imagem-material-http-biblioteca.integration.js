@@ -313,6 +313,10 @@ describe('Biblioteca de Imagens — rotas HTTP da biblioteca (PostgreSQL real)',
         await master.get(`${BASE}?busca=SEG04`), await master.patch(url(img.id)).send({ nome: 'Sigilo SEG04 b' }), await master.post(url(img.id, '/inativar')).send({}),
         await master.post(url(img.id, '/reativar')).send({}), await master.delete(url('987654321990')).send({ confirmacao: true }), await master.delete(url(img.id)).send({ confirmacao: true }),
       ];
+      assert.deepEqual(respostas.map((r) => r.status), [200, 200, 200, 200, 404, 200]);
+      assert.equal(respostas[4].body.codigo, 'IMAGEM_NAO_ENCONTRADA');
+      // Controle positivo: o detector reprova um corpo com campo interno, então a verificação abaixo não é vazia.
+      assert.throws(() => a.semCamposInternos({ imagem: { sha256: 'x' } }, 'controle SEG-04'), assert.AssertionError);
       for (const r of respostas) a.semCamposInternos(r.body, `SEG-04 ${r.status}`);
     });
   });

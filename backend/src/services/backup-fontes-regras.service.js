@@ -442,7 +442,7 @@ const caminhoInvalido = () => erro('CAMINHO_INVALIDO', 'caminho inválido');
 function normalizarCaminho(caminho) {
   if (typeof caminho !== 'string' || caminho.length === 0 || caminho.includes('\0') || !caminho.startsWith('/')) throw caminhoInvalido();
   const n = path.posix.normalize(caminho);
-  return n.length > 1 ? n.replace(/\/+$/, '') : n;
+  return n.length > 1 && n.endsWith('/') ? n.slice(0, -1) : n; // normalize já reduziu as barras finais a uma
 }
 function compararRaizesLexico(a, b) {
   const x = normalizarCaminho(a);

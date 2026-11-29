@@ -309,7 +309,7 @@ const CATEGORIA_DO_ERRO = new Map([
   ...['NotFoundException', 'DisabledException', 'KMSInvalidStateException', 'KeyUnavailableException', 'InvalidKeyUsageException'].map((n) => [n, 'CHAVE_INDISPONIVEL']),
   ...['ThrottlingException', 'LimitExceededException', 'TooManyRequestsException'].map((n) => [n, 'LIMITE_DE_TAXA']),
 ]);
-const PRAZO_VENCIDO = Symbol('prazo');
+const PRAZO_VENCIDO = Object.freeze(new Error('prazo do KMS vencido'));
 const RESPOSTA_FORA = Symbol('resposta');
 // Medida, cópia e zeragem pelos campos internos do Uint8Array e por funções guardadas na carga: não dependem de `length`, de `valueOf` nem do `fill` de quem entregou o buffer.
 const PROTOTIPO_TIPADO = Object.getPrototypeOf(Uint8Array.prototype);

@@ -32,7 +32,7 @@ const PASSOS = Object.freeze([
 const CLASSES = Object.freeze(['RECUPERADO', 'RECUPERADO_FORA_DO_ALVO', 'PARCIAL', 'FALHOU']);
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const instante = (v) => (typeof v === 'string' && ISO.test(v) ? Date.parse(v) : NaN);
+const instante = (v) => (typeof v === 'string' && ISO.test(v) ? Date.parse(v) : Number.NaN);
 function entradaInvalida(motivo) { const e = new TypeError('entrada de DR inválida'); e.code = 'ENTRADA_INVALIDA'; e.motivo = motivo; return e; }
 
 function planejarEnsaioDeDR(entrada) {
