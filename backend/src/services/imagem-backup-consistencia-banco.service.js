@@ -32,7 +32,7 @@ const PAGINA_MAXIMA = 1000;
 const BANCO = /^[a-z][a-z0-9_]{0,62}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const ID_DECIMAL = /^(?:0|[1-9][0-9]{0,18})$/;
-const SQL_PERMITIDO = /^\s*(?:BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY|ROLLBACK|SELECT\b[^;]*;?)\s*$/i;
+const SQL_PERMITIDO = Object.freeze({ test: (sql) => /^(?:BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY|ROLLBACK|SELECT\b[^;]*;?)$/i.test(String(sql).trim()) }); // trim() = \s* das pontas, sem retrocesso
 
 const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ehFuncao = (v) => typeof v === 'function';

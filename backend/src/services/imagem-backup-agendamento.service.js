@@ -61,6 +61,14 @@ function criarControladorDeExecucao(opcoes) {
     try { await alertar(Object.freeze({ tipo, execucaoId, motivo, tentativa })); } catch { registrar('ALERTA_FALHOU', { execucaoId, motivo: tipo }); }
   }
 
+  /** Fim da continuação após o timeout quando registrar() lança: o histórico ficou incompleto, então bloqueia (só reconhecerFalhas() libera) e alerta. */
+  async function bloquearPorRegistroFalho(execucaoId) {
+    bloqueado = true;
+    try { await avisar('AGENDAMENTO_BLOQUEADO', execucaoId, 'REGISTRO_FALHOU', falhasSeguidas); } catch {
+      // avisar() já tentou registrar ALERTA_FALHOU; com registrar() quebrado, o bloqueio acima é o registro que resta (visível em estado()).
+    }
+  }
+
   async function falhar(execucaoId, motivo) {
     falhasSeguidas += 1;
     registrar('FALHA', { execucaoId, motivo, tentativa: falhasSeguidas });
@@ -94,13 +102,13 @@ function criarControladorDeExecucao(opcoes) {
     ultimaTentativaEm = agora;
     registrar('INICIADA', { execucaoId, tentativa: falhasSeguidas + 1 });
     const chamada = Promise.resolve().then(() => executar({ execucaoId })).then((valor) => ({ valor }), () => ({ excecao: true }));
-    chamada.then(() => { emAndamento = false; execucaoAtual = null; });
+    void chamada.then(() => { emAndamento = false; execucaoAtual = null; });
     const limite = prazo(politica.timeoutMs);
     const primeiro = await Promise.race([chamada, limite.promessa.then(() => ({ timeout: true }))]);
     limite.cancelar();
     if (primeiro.timeout === true) {
       // a chamada original segue; a exclusão só cai quando ela terminar (tratada acima)
-      chamada.then(() => registrar('ENCERRADA_APOS_TIMEOUT', { execucaoId }));
+      chamada.then(() => registrar('ENCERRADA_APOS_TIMEOUT', { execucaoId })).catch(() => bloquearPorRegistroFalho(execucaoId));
       return falhar(execucaoId, 'TIMEOUT');
     }
     if (primeiro.excecao === true) return falhar(execucaoId, 'EXCECAO');
@@ -126,9 +134,9 @@ function criarControladorDeExecucao(opcoes) {
   }
   function reconhecerFalhas() {
     if (emAndamento) return false;
+    registrar('FALHAS_RECONHECIDAS'); // primeiro: se o registro falhar, nada é liberado
     falhasSeguidas = 0;
     bloqueado = false;
-    registrar('FALHAS_RECONHECIDAS');
     return true;
   }
   function verificarHistorico() {

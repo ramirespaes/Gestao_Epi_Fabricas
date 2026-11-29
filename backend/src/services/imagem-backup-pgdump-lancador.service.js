@@ -189,6 +189,7 @@ function criarLancadorComSpawn(opcoes) {
 
       // MODO PIPE: a captura (SHA-256 incremental + gravação íntegra + fsync) começa já, de forma síncrona, para nenhum byte do stdout ser perdido.
       let capturaPromessa = null;
+      let desfechoDaCaptura = null;
       if (capturado.descritorDaSaida !== null) {
         try {
           const captura = criarCapturaDoDump({ descritor: capturado.descritorDaSaida, ...(sistemaDeArquivos === undefined ? {} : { sistemaDeArquivos }), ...(limiteDeBytes === undefined ? {} : { limiteDeBytes }), ...(orcamento === undefined ? {} : { orcamento }) });
@@ -197,6 +198,8 @@ function criarLancadorComSpawn(opcoes) {
           capturaPromessa = Promise.resolve(Object.freeze({ ok: false, motivo: 'FLUXO_AUSENTE', bytesRecebidos: 0, bytesGravados: 0, stderrBytes: 0 }));
         }
         capturas.push(capturaPromessa);
+        // Tratada já na criação (a rejeição pode vir antes do `close`): evidência ou null (captura rejeitada). capturaDaSaida() segue com a promessa original.
+        desfechoDaCaptura = capturaPromessa.then((evidencia) => evidencia, () => null);
       }
 
       let decidido = false;
@@ -271,9 +274,10 @@ function criarLancadorComSpawn(opcoes) {
           return;
         }
         // Os fluxos só contam como fechados depois de a captura terminar (bytes gravados e fsync); captura com falha REJEITA os fluxos (fail-closed), nunca é tratada como fechamento normal.
-        capturaPromessa.then((evidencia) => {
+        // desfechoDaCaptura nunca rejeita.
+        void desfechoDaCaptura.then((evidencia) => {
           registro.fluxosFechados = true;
-          if (evidencia.ok === true) { if (resolverFluxos !== null) resolverFluxos(); } else if (rejeitarFluxos !== null) rejeitarFluxos(erro('CAPTURA_FALHOU'));
+          if (evidencia !== null && evidencia.ok === true) { if (resolverFluxos !== null) resolverFluxos(); } else if (rejeitarFluxos !== null) rejeitarFluxos(erro('CAPTURA_FALHOU'));
         });
       };
 
