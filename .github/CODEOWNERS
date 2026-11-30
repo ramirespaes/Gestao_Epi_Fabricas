@@ -1,0 +1,12 @@
+# Caminhos sensíveis: workflows e scripts do CI/CD, configuração do SonarCloud, deploy, package.json e lockfiles.
+# Mudanças aqui exigem a revisão de @ramirespaes (ruleset "Revisao da main"). Sem regra global: o restante do
+# código segue a revisão comum. Contrato: .github/scripts/hml/test/codeowners.test.js.
+/.github/ @ramirespaes
+/.github/CODEOWNERS @ramirespaes
+/.sonarcloud.properties @ramirespaes
+/sonar-project.properties @ramirespaes
+/deploy/ @ramirespaes
+/backend/package.json @ramirespaes
+/backend/package-lock.json @ramirespaes
+/frontend/package.json @ramirespaes
+/frontend/package-lock.json @ramirespaes
