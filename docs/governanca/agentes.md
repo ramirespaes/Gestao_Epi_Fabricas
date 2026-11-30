@@ -150,6 +150,15 @@ visual responsável. Não presumir autorização porque outro arquivo de imagens
 liberado. A transferência não alcançou automaticamente imagens-material.js ou
 imagens-envio.js; nesses arquivos permanece a proteção do trabalho paralelo.
 
+### Exceção pontual à MEM-25 — S6848 (29/11/2026)
+
+Em 29/11/2026, autorizei uma exceção à MEM-25 exclusivamente para a issue Web:S6848
+`AaHBiezfonkELnpeNDKE`, em `pages/materials.html`, linha 194: o overlay do menu do
+celular passa de `div` com `onclick` a `button` nativo, sem mudar layout nem
+identidade visual. A avaliação visual independente desta correção é do Codex, antes
+do commit. A exceção não é precedente: a MEM-25 continua valendo para toda outra
+edição de `materials.html`.
+
 ### Comentários mínimos — MEM-28
 
 No código novo/editado, comentar somente motivo ou restrição não óbvia, em frase

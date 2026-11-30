@@ -93,6 +93,7 @@
       transform:translateX(0);
     }
     .mobile-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s;z-index:199}
+    button.mobile-overlay{appearance:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:auto;display:block;width:auto;height:auto}
     
 
     .brand{

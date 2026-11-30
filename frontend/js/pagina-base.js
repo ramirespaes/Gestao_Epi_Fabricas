@@ -21,12 +21,26 @@
     return d || global.document;
   }
 
+  // Overlay em <button> (S6848): focável e exposto só com o menu aberto. Overlays em <div> não mudam.
+  function sincronizarOverlay(doc) {
+    var overlay = typeof doc.querySelector === 'function' ? doc.querySelector('.mobile-overlay') : null;
+    if (!overlay || overlay.tagName !== 'BUTTON' || typeof doc.body.classList.contains !== 'function') return;
+    var aberto = doc.body.classList.contains('mobile-menu-open');
+    overlay.setAttribute('tabindex', aberto ? '0' : '-1');
+    if (aberto) overlay.removeAttribute('aria-hidden');
+    else overlay.setAttribute('aria-hidden', 'true');
+  }
+
   function toggleSidebar(d) {
-    documento(d).body.classList.toggle('mobile-menu-open');
+    var doc = documento(d);
+    doc.body.classList.toggle('mobile-menu-open');
+    sincronizarOverlay(doc);
   }
 
   function closeMobileMenu(d) {
-    documento(d).body.classList.remove('mobile-menu-open');
+    var doc = documento(d);
+    doc.body.classList.remove('mobile-menu-open');
+    sincronizarOverlay(doc);
   }
 
   /**
@@ -79,7 +93,11 @@
   if (doc && typeof doc.addEventListener === 'function') {
     doc.addEventListener('click', function (evento) {
       var alvo = evento && evento.target;
-      if (alvo && alvo.classList && alvo.classList.contains('mobile-overlay')) closeMobileMenu();
+      if (!alvo || !alvo.classList || !alvo.classList.contains('mobile-overlay')) return;
+      closeMobileMenu();
+      // Fechado pelo overlay em <button>, o foco volta ao botão que abre o menu.
+      var gatilho = alvo.tagName === 'BUTTON' ? doc.querySelector('.mobile-global-menu') : null;
+      if (gatilho && typeof gatilho.focus === 'function') gatilho.focus();
     });
   }
 
