@@ -42,9 +42,11 @@ Acrescentar um arquivo à allowlist é uma decisão de segurança e passa por re
 
 ## Pacote do Painel Privado
 
-O Painel Privado tem empacotador e allowlist independentes: `empacotar-painel.js` e `allowlist-painel.json`. O módulo não importa o empacotador do cliente, e uma mudança em um nunca altera o outro.
+O Painel Privado tem empacotador e allowlist independentes: `empacotar-painel.js` e `allowlist-painel.json`. O módulo não importa o empacotador do cliente; as regras de publicação de cada pacote e a classe `ErroPublicacao` de cada um ficam no próprio empacotador. Só as dependências comuns abaixo são compartilhadas.
 
 **Dependência comum (S8786, 29/11/2026).** Os dois empacotadores usam `css-referencias.js` só para ler as referências `url(...)` das folhas de estilo (mesmo resultado da expressão anterior, em tempo linear). O módulo é puro: sem estado entre chamadas, sem efeitos colaterais e sem dependências. Não é publicado e não entra em nenhuma allowlist. Mudá-lo afeta os dois pacotes; por isso só muda com o teste de equivalência (`test/sonar-c02.test.js`) e a regressão de publicação dos dois empacotadores.
+
+**Dependência comum (D01 L2, 29/11/2026).** `empacotamento-comum.js` reúne o que era idêntico nos dois empacotadores: leitura da allowlist, validação das entradas (forma canônica, duplicata, arquivo regular com caminho real dentro de `frontend/`, link simbólico recusado), resolução de referências locais, validação da saída, listagem e conferência do pacote, cópia com `COPYFILE_EXCL` e linha de comando. Depende só de `node:fs` e `node:path`, não guarda estado, não é publicado e não entra em nenhuma allowlist. Cada empacotador passa a própria `ErroPublicacao` e as próprias regras: o cliente aplica `NUNCA_PUBLICAR` antes de olhar o arquivo; o Painel aplica o conjunto permitido depois. Mudá-lo afeta os dois pacotes; por isso só muda com `test/d01-l2-empacotadores.test.js`, que fixa código, mensagem e efeito de cada recusa nos dois, e com a regressão de publicação dos dois empacotadores.
 
 ```bash
 cd frontend
