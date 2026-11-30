@@ -35,7 +35,8 @@ const PROTEGIDOS = {
   // PR A da cobertura: mudou só pela geração e publicação dos 4 relatórios LCOV (HML com cobertura em passo próprio; o
   // passo HML original ficou idêntico) e pelo limite de 40 min da integração (cobertura-ci.test.js e
   // ci-runner-postgres16.test.js); nomes dos jobs, instalações e marcação do banco inalterados.
-  '.github/workflows/ci.yml': '57d1b481d87a8d5f20503083dbf81593726af1a701300799dd8d5e8201433f2d',
+  // Correção da HML (PR A): só a exclusão explícita de .github/scripts/hml/test/** e --recusar-testes no preparo da HML.
+  '.github/workflows/ci.yml': 'b75f8f5901132fc57b528d7764de5bff10255ab77ff15960488d31d4deb7d5bf',
   '.github/workflows/deploy-hml-backend.yml': 'f1f3afb14770541fa86dfb7f1797fdf15ab30ee257f87a8afabade93ed52b0e1',
   // Etapas 3B-3/3B-4: ganhou só o job final "conjunto" (prepara e confere o backend, sem publicar). Todo o texto
   // anterior a ele continua com o hash 1e4a6bf8…, provado em workflow-unificado.test.js.

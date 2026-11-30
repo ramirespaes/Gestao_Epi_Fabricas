@@ -58,7 +58,7 @@ jobs:
           COBERTURA_DIR: ${{ runner.temp }}/cobertura
         run: |
           mkdir -p "$COBERTURA_DIR/hml"
-          node --require ./.github/scripts/hml/test/apoio-cobertura.js --test --experimental-test-coverage --test-coverage-include="deploy/**" --test-coverage-include=".github/scripts/**" --test-coverage-exclude="**/test/**" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$COBERTURA_DIR/hml/hml.tap" --test-reporter=lcov --test-reporter-destination="$COBERTURA_DIR/hml/hml-lcov.info" ".github/scripts/hml/test/*.test.js"
+          node --require ./.github/scripts/hml/test/apoio-cobertura.js --test --experimental-test-coverage --test-coverage-include="deploy/**" --test-coverage-include=".github/scripts/**" --test-coverage-exclude="**/test/**" --test-coverage-exclude=".github/scripts/hml/test/**" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$COBERTURA_DIR/hml/hml.tap" --test-reporter=lcov --test-reporter-destination="$COBERTURA_DIR/hml/hml-lcov.info" ".github/scripts/hml/test/*.test.js"
 
       # Cobertura (L1): cada relatório é conferido (SF, vazio, credenciais) e ganha SHA256SUMS antes de virar artefato.
       - name: Cobertura - preparar relatório unitário
@@ -92,7 +92,7 @@ jobs:
       - name: Cobertura - preparar relatório HML
         id: preparar-hml
         if: ${{ !cancelled() }}
-        run: node .github/scripts/cobertura/preparar-artefato.js "$RUNNER_TEMP/cobertura/hml" .
+        run: node .github/scripts/cobertura/preparar-artefato.js "$RUNNER_TEMP/cobertura/hml" . --recusar-testes
 
       - name: Cobertura - publicar relatório HML
         if: ${{ !cancelled() && steps.preparar-hml.outcome == 'success' }}

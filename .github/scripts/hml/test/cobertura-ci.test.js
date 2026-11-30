@@ -88,7 +88,9 @@ describe('cobertura no CI: ci.yml', () => {
     assert.match(hml, /COBERTURA_DIR: \$\{\{ runner\.temp \}\}\/cobertura\n/);
     assert.match(hml, /node --require \.\/\.github\/scripts\/hml\/test\/apoio-cobertura\.js --test --experimental-test-coverage /);
     assert.deepEqual(inclusoes(hml), ['deploy/**', '.github/scripts/**']);
-    assert.deepEqual(exclusoes(hml), ['**/test/**']);
+    // O glob do Node não desce em diretórios iniciados por ponto com "**": sem a exclusão explícita, os testes de
+    // .github/scripts/hml/test entravam no LCOV como se fossem código de produto (CI 46431304704).
+    assert.deepEqual(exclusoes(hml), ['**/test/**', '.github/scripts/hml/test/**']);
     assert.match(hml, /"\.github\/scripts\/hml\/test\/\*\.test\.js"/);
   });
   test('quatro artefatos de nome fixo, com a ação fixada por SHA, 14 dias de retenção e só depois de preparados com sucesso', () => {
@@ -98,8 +100,10 @@ describe('cobertura no CI: ci.yml', () => {
       assert.equal(m[2], UPLOAD);
       assert.equal(m[1], m[3], 'o envio depende do preparo do mesmo relatório');
     }
-    const preparos = [...yaml.matchAll(/id: preparar-([a-z]+)\n\s+if: \$\{\{ !cancelled\(\) \}\}\n\s+run: node \.github\/scripts\/cobertura\/preparar-artefato\.js /g)];
+    const preparos = [...yaml.matchAll(/id: preparar-([a-z]+)\n\s+if: \$\{\{ !cancelled\(\) \}\}\n\s+run: node \.github\/scripts\/cobertura\/preparar-artefato\.js ([^\n]+)\n/g)];
     assert.deepEqual(preparos.map((m) => m[1]).sort(), ['frontend', 'hml', 'integracao', 'unitario']);
+    const argumentos = Object.fromEntries(preparos.map((m) => [m[1], m[2]]));
+    assert.equal(argumentos.hml, '"$RUNNER_TEMP/cobertura/hml" . --recusar-testes', 'o relatório HML recusa SF de teste');
     assert.equal((yaml.match(/retention-days: 14\n/g) || []).length, 4);
     assert.equal((yaml.match(/if-no-files-found: error\n/g) || []).length, 4);
     // NODE_OPTIONS só aparece na lista de variáveis proibidas da marcação do banco; nenhum passo de cobertura o usa.
@@ -173,6 +177,24 @@ describe('preparar-artefato.js', () => {
       recusado(preparar(dir, base), codigo);
       limpar(base, dir);
     }
+  });
+  test('com --recusar-testes, recusa LCOV que contabilize arquivo de teste; sem a opção, o mesmo LCOV é aceito', () => {
+    for (const sf of ['test/a.test.js', '.github/scripts/hml/test/apoio.js', 'src/a.test.js']) {
+      const { base, dir } = novo();
+      fs.mkdirSync(path.dirname(path.join(base, sf)), { recursive: true });
+      fs.writeFileSync(path.join(base, sf), 'x\n');
+      fs.writeFileSync(path.join(dir, 'x-lcov.info'), lcov('src/a.js') + lcov(sf));
+      fs.writeFileSync(path.join(dir, 'x.tap'), 'ok 1\n');
+      recusado(spawnSync(process.execPath, [PREPARAR, dir, base, '--recusar-testes'], { encoding: 'utf8', env: { PATH: process.env.PATH } }), 'SF_DE_TESTE');
+      assert.equal(fs.existsSync(path.join(dir, 'SHA256SUMS')), false);
+      assert.equal(preparar(dir, base).status, 0, `controle sem a opção: ${sf}`);
+      limpar(base, dir);
+    }
+  });
+  test('recusa opção desconhecida', () => {
+    const { base, dir } = novo();
+    recusado(spawnSync(process.execPath, [PREPARAR, dir, base, '--outra'], { encoding: 'utf8', env: { PATH: process.env.PATH } }), 'USO');
+    limpar(base, dir);
   });
   test('recusa conteúdo com padrão de credencial e não ecoa o valor', () => {
     const { base, dir } = novo();
