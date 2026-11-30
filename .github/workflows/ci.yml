@@ -44,15 +44,69 @@ jobs:
 
       - name: Frontend - testes
         working-directory: frontend
-        run: npm test
+        env:
+          COBERTURA_DIR: ${{ runner.temp }}/cobertura
+        run: npm run test:ci
 
       - name: Homologação - testes dos scripts e do workflow de preparação
         run: node --test ".github/scripts/hml/test/*.test.js"
 
+      # Passo próprio para não alterar o passo acima (contrato do CD). Falha aqui reprova o job.
+      # Sem --require do apoio, NODE_V8_COVERAGE vazaria para os filhos e reprovaria os testes de ambiente mínimo.
+      - name: Cobertura - suíte HML com cobertura
+        env:
+          COBERTURA_DIR: ${{ runner.temp }}/cobertura
+        run: |
+          mkdir -p "$COBERTURA_DIR/hml"
+          node --require ./.github/scripts/hml/test/apoio-cobertura.js --test --experimental-test-coverage --test-coverage-include="deploy/**" --test-coverage-include=".github/scripts/**" --test-coverage-exclude="**/test/**" --test-coverage-exclude=".github/scripts/hml/test/**" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$COBERTURA_DIR/hml/hml.tap" --test-reporter=lcov --test-reporter-destination="$COBERTURA_DIR/hml/hml-lcov.info" ".github/scripts/hml/test/*.test.js"
+
+      # Cobertura (L1): cada relatório é conferido (SF, vazio, credenciais) e ganha SHA256SUMS antes de virar artefato.
+      - name: Cobertura - preparar relatório unitário
+        id: preparar-unitario
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/cobertura/preparar-artefato.js backend/coverage backend
+
+      - name: Cobertura - publicar relatório unitário
+        if: ${{ !cancelled() && steps.preparar-unitario.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cobertura-unitario
+          path: backend/coverage/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Cobertura - preparar relatório do frontend
+        id: preparar-frontend
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/cobertura/preparar-artefato.js "$RUNNER_TEMP/cobertura/frontend" frontend
+
+      - name: Cobertura - publicar relatório do frontend
+        if: ${{ !cancelled() && steps.preparar-frontend.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cobertura-frontend
+          path: ${{ runner.temp }}/cobertura/frontend/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Cobertura - preparar relatório HML
+        id: preparar-hml
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/cobertura/preparar-artefato.js "$RUNNER_TEMP/cobertura/hml" . --recusar-testes
+
+      - name: Cobertura - publicar relatório HML
+        if: ${{ !cancelled() && steps.preparar-hml.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cobertura-hml
+          path: ${{ runner.temp }}/cobertura/hml/
+          retention-days: 14
+          if-no-files-found: error
+
   integracao-postgresql:
     name: Integração com PostgreSQL 16 efêmero
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     # Banco criado dentro do runner e descartado ao fim do job. Credenciais
     # sintéticas, sem secrets; os testes isolam cada execução em schema
     # temporário próprio. O nome do banco é o único que a suíte de integração
@@ -131,4 +185,18 @@ jobs:
 
       - name: Backend - testes de integração
         working-directory: backend
-        run: npm run test:integracao
+        run: npm run test:integracao:ci
+
+      - name: Cobertura - preparar relatório de integração
+        id: preparar-integracao
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/cobertura/preparar-artefato.js backend/coverage backend
+
+      - name: Cobertura - publicar relatório de integração
+        if: ${{ !cancelled() && steps.preparar-integracao.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cobertura-integracao
+          path: backend/coverage/
+          retention-days: 14
+          if-no-files-found: error

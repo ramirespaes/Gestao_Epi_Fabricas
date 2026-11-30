@@ -875,8 +875,9 @@ Além dessa suíte padrão existe uma suíte separada de integração, que valid
 ```bash
 npm test                # executa a suíte padrão, sem cobertura
 npm run test:cobertura  # executa a suíte padrão e imprime a cobertura por arquivo (linhas, ramos e funções)
-npm run test:ci         # executa a suíte padrão com cobertura, exige no mínimo 75% de linhas e grava coverage/lcov.info
+npm run test:ci         # executa a suíte padrão com cobertura de src/ e scripts/, exige no mínimo 75% de linhas e grava coverage/lcov.info e coverage/unitario.tap
 DB_NAME=gestao_epi_teste_local npm run test:integracao # executa a suíte de integração contra PostgreSQL real, fora da suíte padrão
+DB_NAME=gestao_epi_teste_local npm run test:integracao:ci # a mesma suíte, com o mesmo preflight, medindo cobertura (coverage/integracao-lcov.info); é a usada no CI
 ```
 
 Todos devem ser executados dentro de `backend/`.
@@ -918,9 +919,11 @@ O frontend tem suíte de testes própria desde o Incremento 8 (`frontend/package
 
 ### Escopo da cobertura
 
-A cobertura mede `backend/src/**`. A única exclusão é `backend/src/server.js`, e ela existe apenas porque esse arquivo é o entrypoint da aplicação: carrega as variáveis de ambiente, importa `app.js` e abre a porta, sem nenhuma regra de negócio. Nenhum arquivo é excluído para aumentar artificialmente a porcentagem, e novos módulos com regra de negócio devem permanecer no escopo de cobertura. A suíte carrega todos os módulos de `src/` para que cada um apareça no relatório com seu percentual real, inclusive os que ainda não têm teste dedicado.
+A cobertura do backend mede `backend/src/**` e `backend/scripts/**`. A única exclusão é `backend/src/server.js`, e ela existe apenas porque esse arquivo é o entrypoint da aplicação: carrega as variáveis de ambiente, importa `app.js` e abre a porta, sem nenhuma regra de negócio. Nenhum arquivo é excluído para aumentar artificialmente a porcentagem, e novos módulos com regra de negócio devem permanecer no escopo de cobertura. A suíte carrega todos os módulos de `src/` para que cada um apareça no relatório com seu percentual real, inclusive os que ainda não têm teste dedicado.
 
-Os testes `.integration.js` não entram no cálculo da cobertura. A medição acontece em `npm run test:cobertura` e `npm run test:ci`, que carregam apenas `test/**/*.test.js`. A suíte de integração também exercita código de `src/` contra o banco real, mas fica fora dessa medição.
+O gate de 75% vale só para `npm run test:ci`, que carrega apenas `test/**/*.test.js`. A suíte de integração é medida à parte, sem gate, por `npm run test:integracao:ci`, que mantém as travas e o preflight do comando oficial.
+
+O CI gera quatro relatórios LCOV (unitário, integração, frontend e scripts HML de `deploy/` e `.github/scripts/`) e os publica como artefatos `cobertura-*`, com 14 dias de retenção. Antes do envio, `.github/scripts/cobertura/preparar-artefato.js` confere cada relatório (caminhos `SF` relativos e existentes, nada vazio, nenhum padrão de credencial) e grava `SHA256SUMS`. A cobertura consolidada é, nesta fase, **de linhas**: união por arquivo e linha dos relatórios. Branches e funções do coverage nativo do Node têm denominador dependente da execução e são publicados só por suíte, sem consolidação. Statements não são medidos.
 
 ### Integração contínua (GitHub Actions)
 
@@ -928,8 +931,8 @@ O workflow `.github/workflows/ci.yml` roda em todo pull request e em todo push n
 
 | Job | Etapas |
 |---|---|
-| Backend unitário, checksums e frontend | `npm ci`, `npm run test:ci` e `npm run db:migrate:verificar` em `backend/`; `npm test` em `frontend/` |
-| Integração com PostgreSQL 16 efêmero | serviço `postgres:16` criado dentro do runner, com o banco `gestao_epi_teste_local`, credenciais sintéticas e health check; `npm ci` e `npm run test:integracao` em `backend/` |
+| Backend unitário, checksums e frontend | `npm ci`, `npm run test:ci` e `npm run db:migrate:verificar` em `backend/`; `npm run test:ci` em `frontend/`; suíte HML com cobertura; artefatos `cobertura-unitario`, `cobertura-frontend` e `cobertura-hml` |
+| Integração com PostgreSQL 16 efêmero | serviço `postgres:16` criado dentro do runner, com o banco `gestao_epi_teste_local`, credenciais sintéticas e health check; `npm ci` e `npm run test:integracao:ci` em `backend/`; artefato `cobertura-integracao`; limite de 40 minutos |
 
 O PostgreSQL do segundo job existe só durante a execução e é descartado ao fim. Os testes continuam isolados em schemas temporários, e nenhum passo do workflow aplica migrations fora deles.
 

@@ -13,6 +13,13 @@ instância segura. J2a local exige guarda dedicada; CI tem alternativa específi
 de prova de instância efêmera por execução, sem liberar bancos arbitrários.
 Backend: test:ci tem gate de linhas 75%; frontend não tem gate de cobertura
 equivalente na referência examinada. Integração é separada e serializada.
+Cobertura no CI (PR A da frente de cobertura, base cbd079a): quatro LCOV
+(unitário de src/ e scripts/, integração por test:integracao:ci com o mesmo
+preflight, frontend por test:ci e HML de deploy/ e .github/scripts/), cada um
+conferido por .github/scripts/cobertura/preparar-artefato.js e publicado como
+artefato cobertura-* com SHA256SUMS e 14 dias de retenção. A consolidada é só de
+linhas; branches e funções do Node ficam por suíte; statements não são medidos.
+Nenhuma exclusão nova de cobertura; a única segue sendo src/server.js.
 Comandos oficiais são os scripts versionados; não executá-los por constarem aqui.
 TDD não deve ser alegado retroativamente. Scanner com resultado zero precisa ter
 lido o escopo e um controle positivo; erro de leitura não significa ausência.
