@@ -6,6 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
+    "pretest:ci": "node -e \"require('node:fs').mkdirSync(require('node:path').join(process.env.COBERTURA_DIR, 'frontend'), { recursive: true })\"",
+    "test:ci": "node --test --experimental-test-coverage --test-coverage-include=\"js/**\" --test-coverage-include=\"portal/**\" --test-coverage-include=\"painel-privado/**\" --test-coverage-include=\"totem/**\" --test-coverage-include=\"publicacao/**\" --test-coverage-include=\"vendor/**\" --test-coverage-exclude=\"test/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=\"${COBERTURA_DIR:?COBERTURA_DIR ausente}/frontend/frontend.tap\" --test-reporter=lcov --test-reporter-destination=\"${COBERTURA_DIR:?COBERTURA_DIR ausente}/frontend/frontend-lcov.info\" \"test/**/*.test.js\"",
     "publicacao:empacotar": "node publicacao/empacotar.js",
     "publicacao:empacotar-painel": "node publicacao/empacotar-painel.js"
   },

@@ -32,7 +32,10 @@ const PROTEGIDOS = {
   'deploy/hml/instalador/nucleo.js': '828e0b3a181e925cf94ada119787657204f834853370f0604162b62c0f936748',
   'deploy/hml/empacotar-backend.js': '4a78bc70af41a327a73e33da73548e1d38c3aa9f10b7a28a5b4acf7fc6251d9e',
   // S6505: ci.yml mudou só pelo --ignore-scripts nas duas instalações (ci-ignore-scripts.test.js).
-  '.github/workflows/ci.yml': '719c1b3e39c41860fae89c43276ce4a4e0a6575be57a0b98132725f2880cc345',
+  // PR A da cobertura: mudou só pela geração e publicação dos 4 relatórios LCOV (HML com cobertura em passo próprio; o
+  // passo HML original ficou idêntico) e pelo limite de 40 min da integração (cobertura-ci.test.js e
+  // ci-runner-postgres16.test.js); nomes dos jobs, instalações e marcação do banco inalterados.
+  '.github/workflows/ci.yml': '57d1b481d87a8d5f20503083dbf81593726af1a701300799dd8d5e8201433f2d',
   '.github/workflows/deploy-hml-backend.yml': 'f1f3afb14770541fa86dfb7f1797fdf15ab30ee257f87a8afabade93ed52b0e1',
   // Etapas 3B-3/3B-4: ganhou só o job final "conjunto" (prepara e confere o backend, sem publicar). Todo o texto
   // anterior a ele continua com o hash 1e4a6bf8…, provado em workflow-unificado.test.js.

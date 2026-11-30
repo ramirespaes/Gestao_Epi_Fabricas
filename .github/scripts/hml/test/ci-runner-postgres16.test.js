@@ -44,8 +44,12 @@ describe('ci.yml: runner explícito para o job que usa os binários do PostgreSQ
   });
   test('o job continua executando a suíte de integração e a marcação da instância efêmera', () => {
     const b = blocoDoJob(JOB);
-    assert.match(b, /run: npm run test:integracao/);
+    // PR A da cobertura: o CI usa a variante com cobertura, que tem o próprio pretest com o mesmo preflight.
+    assert.match(b, /run: npm run test:integracao:ci\n/);
     assert.match(b, /GEPI_CI_EFEMERO/);
+  });
+  test('o limite do job comporta a integração com cobertura (40 minutos)', () => {
+    assert.match(blocoDoJob(JOB), /^    timeout-minutes: 40$/m);
   });
   test('o parser YAML do Ruby (presente nos runners do GitHub) confirma o runner do job e a integridade do arquivo', (t) => {
     const r = spawnSync('ruby', ['-ryaml', '-rjson', '-e', 'puts JSON.generate(YAML.safe_load(File.read(ARGV[0]), aliases: false))', CAMINHO], { encoding: 'utf8' });
