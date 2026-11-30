@@ -30,6 +30,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { urlsDeCss } = require('./css-referencias');
+const {
+  COM_ESQUEMA, lerListaDeArquivos, absoluto, validarEntradas, valoresDoAtributo, normalizarLocal, validarSaida,
+  exigirMesmosArquivos, copiarArquivos, executarLinhaDeComando,
+} = require('./empacotamento-comum');
 
 // Mesma ordem do sort() padrão (S2871); localeCompare mudaria a lista publicada.
 const compararComoTexto = (a, b) => { const x = String(a); const y = String(b); if (x < y) return -1; return x > y ? 1 : 0; };
@@ -37,7 +41,6 @@ const compararComoTexto = (a, b) => { const x = String(a); const y = String(b); 
 const RAIZ = path.resolve(__dirname, '..');
 const ARQUIVO_ALLOWLIST = path.join(__dirname, 'allowlist.json');
 const NUNCA_PUBLICAR = ['js/main.js', 'js/db-api.js', 'js/inspecao-visual.js', 'painel-privado/'];
-const COM_ESQUEMA = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 // Única exceção: o script oficial do Turnstile, só no login e na recuperação de
 // senha do Portal. Comparação literal da página e da URL; nada de prefixo,
 // domínio ou padrão.
@@ -56,75 +59,21 @@ class ErroPublicacao extends Error {
 }
 
 function lerAllowlist(arquivo = ARQUIVO_ALLOWLIST) {
-  const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
-  if (!dados || !Array.isArray(dados.arquivos)) {
-    throw new ErroPublicacao('ENTRADA_INVALIDA', 'allowlist sem a lista "arquivos"');
+  return lerListaDeArquivos(ErroPublicacao, arquivo, 'allowlist sem a lista "arquivos"');
+}
+
+// Antes de olhar o arquivo: entrada proibida é recusada mesmo inexistente.
+function exigirPublicavel(entrada) {
+  if (NUNCA_PUBLICAR.some((p) => (p.endsWith('/') ? entrada.startsWith(p) : entrada === p))) {
+    throw new ErroPublicacao('NUNCA_PUBLICAR', `${entrada} nunca entra no pacote do cliente`);
   }
-  return dados.arquivos.slice();
-}
-
-function absoluto(raiz, relativo) {
-  return path.join(raiz, ...relativo.split('/'));
-}
-
-function dentroDe(pai, caminho) {
-  return caminho === pai || caminho.startsWith(pai + path.sep);
-}
-
-// Caminho real mesmo que o destino ainda não exista (resolve o ancestral existente).
-function caminhoReal(abs) {
-  const pendentes = [];
-  let atual = abs;
-  while (!fs.existsSync(atual)) {
-    pendentes.unshift(path.basename(atual));
-    atual = path.dirname(atual);
-  }
-  return path.join(fs.realpathSync(atual), ...pendentes);
-}
-
-function validarEntradas(arquivos, raiz) {
-  if (!Array.isArray(arquivos) || arquivos.length === 0) {
-    throw new ErroPublicacao('ENTRADA_INVALIDA', 'allowlist vazia');
-  }
-  const raizReal = fs.realpathSync(raiz);
-  const vistos = new Set();
-  for (const entrada of arquivos) {
-    if (typeof entrada !== 'string' || entrada === '' || entrada.startsWith('/') || entrada.includes('\\')
-      || path.posix.normalize(entrada) !== entrada || entrada.split('/').includes('..')) {
-      throw new ErroPublicacao('ENTRADA_INVALIDA', `entrada não canônica: ${JSON.stringify(entrada)}`);
-    }
-    if (vistos.has(entrada)) throw new ErroPublicacao('ENTRADA_INVALIDA', `entrada duplicada: ${entrada}`);
-    vistos.add(entrada);
-    if (NUNCA_PUBLICAR.some((p) => (p.endsWith('/') ? entrada.startsWith(p) : entrada === p))) {
-      throw new ErroPublicacao('NUNCA_PUBLICAR', `${entrada} nunca entra no pacote do cliente`);
-    }
-    const abs = absoluto(raiz, entrada);
-    let info;
-    try {
-      info = fs.lstatSync(abs);
-    } catch {
-      throw new ErroPublicacao('ARQUIVO_AUSENTE', `arquivo inexistente: ${entrada}`);
-    }
-    if (!info.isFile() || !dentroDe(raizReal, fs.realpathSync(abs))) {
-      throw new ErroPublicacao('ENTRADA_INVALIDA', `não é arquivo regular dentro do frontend: ${entrada}`);
-    }
-  }
-}
-
-function valoresDoAtributo(html, tag, atributo) {
-  const re = new RegExp(`<${tag}\\b[^>]*?\\s${atributo}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'gi');
-  return [...html.matchAll(re)].map((m) => m[1] ?? m[2] ?? m[3]);
 }
 
 // Referência local -> caminho relativo à raiz do pacote (null se externa ou vazia).
 function resolverLocal(origem, referencia) {
   const semSufixo = referencia.trim().split(/[?#]/)[0];
   if (!semSufixo || COM_ESQUEMA.test(semSufixo)) return null;
-  let decodificada = semSufixo;
-  try { decodificada = decodeURI(semSufixo); } catch { /* mantém como veio */ }
-  return decodificada.startsWith('/')
-    ? path.posix.normalize(decodificada.slice(1))
-    : path.posix.normalize(path.posix.join(path.posix.dirname(origem), decodificada));
+  return normalizarLocal(origem, semSufixo);
 }
 
 function validarConteudo(arquivos, raiz) {
@@ -156,72 +105,21 @@ function validarConteudo(arquivos, raiz) {
   }
 }
 
-function validarSaida(saida, raiz) {
-  if (typeof saida !== 'string' || saida.trim() === '') {
-    throw new ErroPublicacao('SAIDA_INVALIDA', 'informe o diretório de saída (--saida)');
-  }
-  const abs = path.resolve(saida);
-  if (dentroDe(fs.realpathSync(raiz), caminhoReal(abs))) {
-    throw new ErroPublicacao('SAIDA_INVALIDA', 'a saída não pode ficar dentro do código-fonte do frontend');
-  }
-  if (fs.existsSync(abs)) {
-    const info = fs.lstatSync(abs);
-    if (!info.isDirectory() || fs.readdirSync(abs).length > 0) {
-      throw new ErroPublicacao('SAIDA_INVALIDA', `a saída precisa ser um diretório novo ou vazio: ${abs}`);
-    }
-  }
-  return abs;
-}
-
-function listarPacote(dir, base = dir) {
-  return fs.readdirSync(dir).flatMap((nome) => {
-    const abs = path.join(dir, nome);
-    const info = fs.lstatSync(abs);
-    if (info.isDirectory()) return listarPacote(abs, base);
-    if (!info.isFile()) {
-      throw new ErroPublicacao('PACOTE_DIVERGENTE', `item que não é arquivo regular no pacote: ${path.relative(base, abs)}`);
-    }
-    return [path.relative(base, abs).split(path.sep).join('/')];
-  });
-}
-
 /** Confirma que o diretório contém exatamente os arquivos da allowlist. */
 function verificarPacote(dir, arquivos = lerAllowlist()) {
-  const presentes = new Set(listarPacote(dir));
-  const esperados = new Set(arquivos);
-  const aMais = [...presentes].filter((f) => !esperados.has(f)).sort(compararComoTexto);
-  const aMenos = [...esperados].filter((f) => !presentes.has(f)).sort(compararComoTexto);
-  if (aMais.length || aMenos.length) {
-    throw new ErroPublicacao('PACOTE_DIVERGENTE',
-      `pacote diferente da allowlist — a mais: [${aMais.join(', ')}]; a menos: [${aMenos.join(', ')}]`);
-  }
+  exigirMesmosArquivos(ErroPublicacao, dir, arquivos, compararComoTexto);
 }
 
 function empacotar({ saida, arquivos = lerAllowlist(), raiz = RAIZ } = {}) {
-  validarEntradas(arquivos, raiz);
+  validarEntradas(ErroPublicacao, arquivos, raiz, { antesDoArquivo: exigirPublicavel });
   validarConteudo(arquivos, raiz);
-  const destino = validarSaida(saida, raiz);
+  const destino = validarSaida(ErroPublicacao, saida, raiz);
 
-  fs.mkdirSync(destino, { recursive: true });
-  for (const entrada of arquivos) {
-    const alvo = absoluto(destino, entrada);
-    fs.mkdirSync(path.dirname(alvo), { recursive: true });
-    fs.copyFileSync(absoluto(raiz, entrada), alvo, fs.constants.COPYFILE_EXCL);
-  }
+  copiarArquivos(raiz, destino, arquivos);
   verificarPacote(destino, arquivos);
   return { saida: destino, arquivos: [...arquivos].sort(compararComoTexto) };
 }
 
-if (require.main === module) {
-  const argumentos = process.argv.slice(2);
-  const saida = argumentos.length === 2 && argumentos[0] === '--saida' ? argumentos[1] : null;
-  try {
-    const resultado = empacotar({ saida });
-    console.log(`Pacote do cliente gerado em ${resultado.saida}: ${resultado.arquivos.length} arquivos da allowlist.`);
-  } catch (erro) {
-    console.error(`Publicação recusada (${erro.codigo || 'ERRO'}): ${erro.message}`);
-    process.exitCode = 1;
-  }
-}
+if (require.main === module) executarLinhaDeComando(empacotar, 'do cliente');
 
 module.exports = { empacotar, verificarPacote, lerAllowlist, ErroPublicacao, NUNCA_PUBLICAR };
