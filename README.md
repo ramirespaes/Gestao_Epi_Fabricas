@@ -936,6 +936,15 @@ O workflow `.github/workflows/ci.yml` roda em todo pull request e em todo push n
 
 O PostgreSQL do segundo job existe só durante a execução e é descartado ao fim. Os testes continuam isolados em schemas temporários, e nenhum passo do workflow aplica migrations fora deles.
 
+A análise SonarCloud com cobertura fica em `.github/workflows/sonarcloud.yml`, separada do CI. Ela é disparada pelo término do CI (`workflow_run`, cuja definição é sempre a da `main`) e fica inativa enquanto a variável `SONAR_CI_HABILITADO` não for `true`. O workflow:
+
+- confere pela API a execução do CI e o commit;
+- baixa os 4 artefatos `cobertura-*`;
+- normaliza os relatórios com `.github/scripts/cobertura/normalizar-lcov.js`, vindo da cópia confiável da `main` (só cobertura de linhas, sem arquivos de teste);
+- analisa o commit sem executar o código dele.
+
+O token fica no environment `sonarcloud` e só no passo do scanner.
+
 ### Estado atual
 
 Validação local do fechamento do Bloco 11 (11H + 11I + 11J), em 02/10/2026, feita na branch `feature/bloco11-11h-11i-11j` antes do merge. As subetapas 11A a 11F e a 11H, 11I e 11J estão na `main` (PRs #44, #45, #46 e #47, este mesclado em 02/10/2026), e os números abaixo já as incluem. O CI do GitHub rodou no PR #47 e os dois jobs passaram: "Backend unitário, checksums e frontend" e "Integração com PostgreSQL 16 efêmero". A integração local usou exclusivamente o banco `gestao_epi_teste_local`, confirmado por `SELECT current_database()` antes e depois, e o banco ficou limpo ao final.

@@ -1,0 +1,183 @@
+name: Análise SonarCloud
+
+# L2 da frente de cobertura. Disparado só pelo término do CI: com workflow_run, a definição executada é sempre a da
+# main, e um PR não consegue alterá-la. Inativo enquanto vars.SONAR_CI_HABILITADO não for 'true'. O commit analisado
+# (fonte/) só é lido pelo scanner, nunca executado; o normalizador e as propriedades vêm da cópia confiável da main
+# (confiavel/). O token existe só no passo do scanner, no environment sonarcloud (restrito à main).
+# Contrato: .github/scripts/hml/test/sonarcloud-workflow.test.js.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: sonarcloud-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  analisar:
+    name: Análise SonarCloud com cobertura
+    if: >-
+      vars.SONAR_CI_HABILITADO == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      ((github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main') ||
+      github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: sonarcloud
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    env:
+      REPOSITORIO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      EVENTO: ${{ github.event.workflow_run.event }}
+    steps:
+      # Confirma pela API que o evento corresponde a uma execução do ci.yml deste repositório, no mesmo SHA e com sucesso;
+      # para PR, exige um único PR aberto do próprio repositório cujo head é exatamente esse SHA (análise nunca defasada).
+      - name: Conferir a execução do CI e identificar o alvo da análise
+        id: alvo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "SHA do evento fora do formato"; exit 1; }
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "id da execução fora do formato"; exit 1; }
+          execucao=$(gh api "repos/$REPOSITORIO/actions/runs/$RUN_ID" --jq '[.path, .head_sha, .conclusion, .event, .head_repository.full_name] | @tsv')
+          IFS=$'\t' read -r caminho sha conclusao evento origem <<< "$execucao"
+          if [ "$caminho" != ".github/workflows/ci.yml" ] || [ "$sha" != "$HEAD_SHA" ] || [ "$conclusao" != "success" ] || [ "$evento" != "$EVENTO" ] || [ "$origem" != "$REPOSITORIO" ]; then
+            echo "a execução do CI não corresponde ao evento recebido"; exit 1
+          fi
+          if [ "$EVENTO" = "push" ]; then
+            echo "tipo=main" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          prs=$(gh api "repos/$REPOSITORIO/commits/$HEAD_SHA/pulls" --jq "[.[] | select(.state==\"open\" and .head.sha==\"$HEAD_SHA\" and .head.repo.full_name==\"$REPOSITORIO\" and .base.ref==\"main\")] | .[] | [.number, .head.ref] | @tsv")
+          if [ "$(printf '%s\n' "$prs" | grep -c .)" != "1" ]; then
+            echo "não há um único PR aberto do próprio repositório com este SHA"; exit 1
+          fi
+          IFS=$'\t' read -r numero ramo <<< "$prs"
+          if ! [[ "$numero" =~ ^[0-9]+$ && "$ramo" =~ ^[A-Za-z0-9._/-]{1,200}$ ]]; then
+            echo "metadados do PR fora do formato aceito"; exit 1
+          fi
+          # A2: o CI de PR testa refs/pull/N/merge. Se a main atual é ancestral do head, a base usada pelo CI (ancestral da
+          # main, que só avança: RS-1 proíbe force-push) também é, e a árvore do merge testado é a do head analisado.
+          atras=$(gh api "repos/$REPOSITORIO/compare/main...$HEAD_SHA" --jq '.behind_by')
+          [[ "$atras" =~ ^[0-9]+$ ]] || { echo "resposta da comparação fora do formato"; exit 1; }
+          if [ "$atras" != "0" ]; then
+            { echo "tipo=pr-desatualizado"; echo "pr=$numero"; echo "motivo=PR #$numero não contém a main atual ($atras commit(s) atrás); a árvore testada pelo CI (merge) não é comprovadamente a do head"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "tipo=pr"; echo "pr=$numero"; echo "ramo=$ramo"; } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout da main (código confiável)
+        if: steps.alvo.outputs.tipo == 'main' || steps.alvo.outputs.tipo == 'pr'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: confiavel
+          persist-credentials: false
+
+      - name: Checkout do commit analisado (só leitura pelo scanner)
+        if: steps.alvo.outputs.tipo == 'main' || steps.alvo.outputs.tipo == 'pr'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: fonte
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A1: o commit analisado não pode conter link simbólico (o scanner poderia ler, por exemplo, /proc/self/environ do
+      # próprio processo, que contém o token). Inspeção pelo índice do Git e pelo sistema de arquivos, sem seguir links.
+      - name: Recusar links simbólicos no commit analisado
+        id: links
+        if: steps.alvo.outputs.tipo == 'main' || steps.alvo.outputs.tipo == 'pr'
+        run: |
+          set -euo pipefail
+          no_indice=$(git -C fonte ls-files -s | awk '$1 == "120000"' | wc -l)
+          no_disco=$(find fonte -path fonte/.git -prune -o -type l -print | wc -l)
+          if [ "$no_indice" -ne 0 ] || [ "$no_disco" -ne 0 ]; then
+            echo "o commit analisado contém link simbólico ($no_indice no índice, $no_disco no disco); análise recusada"; exit 1
+          fi
+
+      - name: Node 22
+        if: steps.alvo.outputs.tipo == 'main' || steps.alvo.outputs.tipo == 'pr'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Baixar os relatórios de cobertura do CI de origem
+        if: steps.alvo.outputs.tipo == 'main' || steps.alvo.outputs.tipo == 'pr'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          pattern: cobertura-*
+          path: ${{ runner.temp }}/cobertura-baixada
+
+      - name: Conferir e normalizar os relatórios (normalizador da main)
+        id: normalizar
+        if: steps.alvo.outputs.tipo == 'main' || steps.alvo.outputs.tipo == 'pr'
+        run: node confiavel/.github/scripts/cobertura/normalizar-lcov.js --artefatos "$RUNNER_TEMP/cobertura-baixada" --fonte fonte --saida "$RUNNER_TEMP/cobertura-normalizada" --saida-github "$GITHUB_OUTPUT"
+
+      # Transição: qualitygate.wait=false (resultado informativo). Organização, projeto, host, revisão e relatórios por -D;
+      # -Dproject.settings aponta para a cópia confiável, e o sonar-project.properties do commit analisado é ignorado.
+      - name: Análise SonarCloud — pull request
+        if: steps.alvo.outputs.tipo == 'pr'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: fonte
+          args: >
+            -Dproject.settings=${{ github.workspace }}/confiavel/sonar-project.properties
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=ramirespaes
+            -Dsonar.projectKey=ramirespaes_Gestao_Epi_Fabricas
+            -Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }}
+            -Dsonar.javascript.lcov.reportPaths=${{ steps.normalizar.outputs.relatorios }}
+            -Dsonar.qualitygate.wait=false
+            -Dsonar.pullrequest.key=${{ steps.alvo.outputs.pr }}
+            -Dsonar.pullrequest.branch=${{ steps.alvo.outputs.ramo }}
+            -Dsonar.pullrequest.base=main
+
+      - name: Análise SonarCloud — main
+        if: steps.alvo.outputs.tipo == 'main'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: fonte
+          args: >
+            -Dproject.settings=${{ github.workspace }}/confiavel/sonar-project.properties
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=ramirespaes
+            -Dsonar.projectKey=ramirespaes_Gestao_Epi_Fabricas
+            -Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }}
+            -Dsonar.javascript.lcov.reportPaths=${{ steps.normalizar.outputs.relatorios }}
+            -Dsonar.qualitygate.wait=false
+            -Dsonar.branch.name=main
+
+      - name: Resumo da análise
+        if: ${{ !cancelled() }}
+        env:
+          TIPO: ${{ steps.alvo.outputs.tipo }}
+          PR: ${{ steps.alvo.outputs.pr }}
+          MOTIVO: ${{ steps.alvo.outputs.motivo }}
+          LINKS: ${{ steps.links.outcome }}
+        run: |
+          {
+            echo "### Análise SonarCloud"
+            echo "- commit: \`$HEAD_SHA\` (evento $EVENTO, alvo ${TIPO:-indefinido} ${PR:-})"
+            if [ -n "${MOTIVO:-}" ]; then echo "- análise não realizada: $MOTIVO"; fi
+            if [ "${LINKS:-}" = "failure" ]; then echo "- análise não realizada: o commit analisado contém link simbólico"; fi
+            echo '```'
+            cat "$RUNNER_TEMP/cobertura-normalizada/SHA256SUMS" 2>/dev/null || echo "sem relatórios normalizados"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
