@@ -417,7 +417,9 @@ describe('inspeção estática: pages/materials.html integrada, com a interface 
     const permitidos = new Set(['available-items.html', 'stock-validity.html', 'operations.html', 'dashboard.html', 'reports.html', 'delivered-items.html', 'employee-groups.html', 'epi-ficha.html', 'funcionarios.html', 'employee-history.html', 'import-employees.html', 'request.html', 'supervisor-approval.html', 'stock-requests.html', 'grupos-acesso.html', 'grupo-permissoes.html', 'grupo-usuarios.html', 'autorizacoes-individuais.html', 'new-user.html', 'user-admin.html', 'gestao-usuarios.html', 'config.html', '../portal/index.html', '../portal/inicio.html']);
     for (const h of hrefs) assert.ok(permitidos.has(h), `materials.html aponta para ${h}`);
     assert.match(html, /onclick="toggleSidebar\(\)"/);
-    assert.match(html, /onclick="closeMobileMenu\(\)"/);
+    // S6848: o overlay é um botão nativo, fechado pelo clique delegado de pagina-base.js (s6848-overlay-materials.test.js).
+    assert.match(html, /<button type="button" class="mobile-overlay" aria-label="Fechar menu" tabindex="-1" aria-hidden="true"><\/button>/);
+    assert.doesNotMatch(html, /onclick="closeMobileMenu\(\)"/);
   });
 
   test('portal/inicio: Gestão de estoque entra nos módulos integrados (oculto até a permissão) e sai da lista "Em integração"', () => {

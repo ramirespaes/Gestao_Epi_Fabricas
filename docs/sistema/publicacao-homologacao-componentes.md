@@ -286,7 +286,7 @@ pacotes atuais:
 | Pacote | Páginas | Resultado |
 |---|---|---|
 | Painel Privado | 8 | **viável**: 1 hash de script, 8 de estilo, 13 atributos `style` cobertos só em `style-src-attr`, nenhum host externo, nenhum manipulador inline |
-| Portal | 37 | **viável** desde a P-HML-02 (07/11/2026): 24 hashes de script, 26 de estilo, 2 manipuladores inline cobertos por hash em `script-src-attr 'unsafe-hashes'`, 1.255 atributos `style` cobertos só em `style-src-attr`, hosts externos `challenges.cloudflare.com` (script, frame, connect), `fonts.googleapis.com` (style) e `fonts.gstatic.com` (font); 0 problemas |
+| Portal | 37 | **viável** desde a P-HML-02 (07/11/2026): 24 hashes de script, 26 de estilo, 1 manipulador inline (`toggleSidebar()`) coberto por hash em `script-src-attr 'unsafe-hashes'`, 1.255 atributos `style` cobertos só em `style-src-attr`, hosts externos `challenges.cloudflare.com` (script, frame, connect), `fonts.googleapis.com` (style) e `fonts.gstatic.com` (font); 0 problemas |
 
 Histórico: até a P-HML-02 o Portal estava **bloqueado**, porque em 21 páginas o item de menu da
 própria página era `<a class="active" href="javascript:void(0)" …>`, que a CSP bloquearia. A
@@ -294,8 +294,9 @@ correção trocou esse `href` por `role="link" tabindex="0" aria-current="page"`
 focável, anunciado como página atual), sem alterar classes, `data-pagina`, conteúdo ou
 comportamento, com uma edição focal autorizada em `pages/materials.html`. O gerador ainda emite
 o aviso `MANIPULADOR_EM_JS` para `js/pagina-base.js`: é falso positivo, disparado por um
-comentário que contém o texto `onclick="..."`; os manipuladores reais do menu (`toggleSidebar()`,
-`closeMobileMenu()`) entram por hash. Os modelos Nginx estão prontos e validados, mas **não são
+comentário que contém o texto `onclick="..."`; o manipulador real do menu (`toggleSidebar()`) entra por hash.
+Desde a S6848 (29/11/2026), o fundo do menu de `pages/materials.html` é um `<button>` sem `onclick`,
+fechado pelo clique delegado de `js/pagina-base.js`, e o hash de `closeMobileMenu()` saiu da CSP. Os modelos Nginx estão prontos e validados, mas **não são
 aplicados**. Os pontos que a operação ainda precisa cumprir estão em `deploy/hml/nginx/LEIA-ME.md`.
 
 Decisões dos modelos depois da auditoria: sem `http2` (a diretiva `http2 on` exige nginx
