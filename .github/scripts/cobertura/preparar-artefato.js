@@ -22,7 +22,7 @@ function recusar(codigo, detalhe) {
   process.exit(1);
 }
 
-const ARQUIVO_DE_TESTE = /(^|[\\/])test[\\/]|\.(test|integration)\.js$/;
+const ARQUIVO_DE_TESTE = /(?:(^|[\\/])test[\\/])|(?:\.(test|integration)\.js$)/;
 
 function conferirLcov(nome, texto, base, recusarTestes) {
   const caminhos = texto.split('\n').filter((l) => l.startsWith('SF:')).map((l) => l.slice(3));
