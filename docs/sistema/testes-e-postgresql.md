@@ -20,6 +20,12 @@ conferido por .github/scripts/cobertura/preparar-artefato.js e publicado como
 artefato cobertura-* com SHA256SUMS e 14 dias de retenção. A consolidada é só de
 linhas; branches e funções do Node ficam por suíte; statements não são medidos.
 Nenhuma exclusão nova de cobertura; a única segue sendo src/server.js.
+Análise SonarCloud pelo CI (PR B): .github/workflows/sonarcloud.yml por
+workflow_run do CI, inativo sem vars.SONAR_CI_HABILITADO=true; normaliza os 4
+artefatos com .github/scripts/cobertura/normalizar-lcov.js (SHA256SUMS, só
+caminhos de produto existentes, sem testes, só DA/LF/LH) e envia ao SonarCloud
+com sonar-project.properties da cópia confiável da main; o commit analisado não
+é executado e o SONAR_TOKEN fica só no passo do scanner (environment sonarcloud).
 Comandos oficiais são os scripts versionados; não executá-los por constarem aqui.
 TDD não deve ser alegado retroativamente. Scanner com resultado zero precisa ter
 lido o escopo e um controle positivo; erro de leitura não significa ausência.

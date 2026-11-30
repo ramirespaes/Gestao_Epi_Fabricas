@@ -15,7 +15,8 @@ const DOC = 'docs/sistema/publicacao-homologacao-componentes.md';
 
 describe('documentação e invariantes do CD de homologação', () => {
   test('os únicos workflows são os conhecidos, incluindo deploy-hml protegido', () => {
-    const permitidos = new Set(['ci.yml', 'deploy-hml.yml', 'deploy-hml-backend.yml', 'ensaio-d12-sharp.yml']);
+    // sonarcloud.yml (PR B da cobertura): análise por workflow_run, sem deploy; contrato em sonarcloud-workflow.test.js.
+    const permitidos = new Set(['ci.yml', 'deploy-hml.yml', 'deploy-hml-backend.yml', 'ensaio-d12-sharp.yml', 'sonarcloud.yml']);
     for (const arquivo of fs.readdirSync(path.join(REPO, '.github', 'workflows'))) assert.ok(permitidos.has(arquivo), `workflow não previsto: ${arquivo}`);
   });
 

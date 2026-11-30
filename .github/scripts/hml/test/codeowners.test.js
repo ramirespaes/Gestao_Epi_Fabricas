@@ -20,8 +20,9 @@ const ESPERADO = [
   '/frontend/package.json',
   '/frontend/package-lock.json',
 ];
-// Ainda não existem na main; ficam protegidos desde já para nascerem sob revisão (PR B e eventual lockfile do frontend).
-const FUTUROS = new Set(['/sonar-project.properties', '/frontend/package-lock.json']);
+// Ainda não existe na main; fica protegido desde já para nascer sob revisão (eventual lockfile do frontend).
+// /sonar-project.properties deixou de ser futuro com a PR B.
+const FUTUROS = new Set(['/frontend/package-lock.json']);
 
 const regras = () => fs.readFileSync(path.join(RAIZ, '.github/CODEOWNERS'), 'utf8')
   .split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'))
