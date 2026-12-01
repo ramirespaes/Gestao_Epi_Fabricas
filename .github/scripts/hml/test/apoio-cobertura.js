@@ -1,7 +1,24 @@
 'use strict';
 
-// Carregado com --require só no comando da suíte HML com cobertura (ci.yml). Sob --experimental-test-coverage o runner põe
-// NODE_V8_COVERAGE no ambiente de cada processo de teste (o V8 já leu o diretório na partida), e o Node copia essa variável
-// para o env de todo filho criado por spawn: os testes que conferem o ambiente exato dos filhos reprovariam. É o mesmo
-// tratamento de backend/test/setup.js. Os filhos dos testes não coletam cobertura.
+// O runner já iniciou a coleta. Removemos a variável global para preservar o ambiente mínimo dos demais filhos;
+// só os testes de CLI autorizados a recebem explicitamente.
+const path = require('node:path');
+const diretorio = process.env.NODE_V8_COVERAGE;
 delete process.env.NODE_V8_COVERAGE;
+
+const autorizados = new Set([
+  path.resolve(__dirname, '../../cobertura/preparar-artefato.js'),
+  path.resolve(__dirname, '../../cobertura/normalizar-lcov.js'),
+  path.resolve(__dirname, '../conferir-conjunto.js'),
+  path.resolve(__dirname, '../gerar-release.js'),
+  path.resolve(__dirname, '../validar-automatico.js'),
+  path.resolve(__dirname, '../validar-commit.js'),
+]);
+
+function ambienteParaCli(script, ambiente) {
+  if (!autorizados.has(path.resolve(script))) throw new Error('CLI_NAO_AUTORIZADO');
+  const { NODE_V8_COVERAGE: _descartar, ...isolado } = ambiente;
+  return diretorio ? { ...isolado, NODE_V8_COVERAGE: diretorio } : isolado;
+}
+
+module.exports = { ambienteParaCli };

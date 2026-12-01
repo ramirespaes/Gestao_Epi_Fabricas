@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { ambienteParaCli } = require('./apoio-cobertura');
 
 const { validarCommit, ciVerdeNaMain, rotuloDe, CI_CAMINHO } = require('../validar-commit');
 
@@ -81,26 +82,27 @@ describe('validar-commit — commit da main, CI verde e posição atual', () => 
   });
 
   test('linha de comando: sai 0 e grava rotulo/atual/commit em GITHUB_OUTPUT; sai 1 na recusa sem gravar', () => {
+    const executarCli = (args, env = process.env) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: ambienteParaCli(SCRIPT, env) });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hml-validar-'));
     try {
       const fatos = path.join(dir, 'fatos.json');
       const saidas = path.join(dir, 'saidas.txt');
       fs.writeFileSync(fatos, JSON.stringify(fatosBons()));
-      const ok = spawnSync(process.execPath, [SCRIPT, '--fatos', fatos], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: saidas } });
+      const ok = executarCli(['--fatos', fatos], { ...process.env, GITHUB_OUTPUT: saidas });
       assert.equal(ok.status, 0, ok.stderr);
       assert.equal(fs.readFileSync(saidas, 'utf8'), `rotulo=hml-20261103T211530-${A.slice(0, 7)}\natual=true\ncommit=${A}\n`);
 
       fs.writeFileSync(fatos, JSON.stringify(fatosBons({ cabecaMain: B })));
       const saidasRecusa = path.join(dir, 'saidas-recusa.txt');
-      const recusada = spawnSync(process.execPath, [SCRIPT, '--fatos', fatos], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: saidasRecusa } });
+      const recusada = executarCli(['--fatos', fatos], { ...process.env, GITHUB_OUTPUT: saidasRecusa });
       assert.equal(recusada.status, 1);
       assert.match(recusada.stderr, /COMMIT_ANTERIOR/);
       assert.equal(fs.existsSync(saidasRecusa), false);
 
-      const semArgumento = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
+      const semArgumento = executarCli([]);
       assert.equal(semArgumento.status, 1);
       fs.writeFileSync(fatos, '{ não é json');
-      assert.equal(spawnSync(process.execPath, [SCRIPT, '--fatos', fatos], { encoding: 'utf8' }).status, 1);
+      assert.equal(executarCli(['--fatos', fatos]).status, 1);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

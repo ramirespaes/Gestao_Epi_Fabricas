@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { ambienteParaCli } = require('./apoio-cobertura');
 
 const { gerarRelease, verificarRelease, linhasDoManifesto } = require('../gerar-release');
 
@@ -159,15 +160,16 @@ describe('gerar-release — dois pacotes separados com manifestos verificáveis'
 
   test('linha de comando: gera, reconfere e sai 0; recusa com 1 e mensagem de código', () => {
     const saida = path.join(novoDiretorio(), 'release');
-    const ok = spawnSync(process.execPath, [SCRIPT, '--saida', saida, '--commit', COMMIT, '--rotulo', `${ROTULO}-retroativo`, '--atual', 'false'], { encoding: 'utf8' });
+    const executarCli = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: ambienteParaCli(SCRIPT, process.env) });
+    const ok = executarCli(['--saida', saida, '--commit', COMMIT, '--rotulo', `${ROTULO}-retroativo`, '--atual', 'false']);
     assert.equal(ok.status, 0, ok.stderr);
     assert.match(ok.stdout, /RETROATIVA/);
     assert.match(ok.stdout, /painel 25 arquivos/);
 
-    const repetida = spawnSync(process.execPath, [SCRIPT, '--saida', saida, '--commit', COMMIT, '--rotulo', ROTULO, '--atual', 'true'], { encoding: 'utf8' });
+    const repetida = executarCli(['--saida', saida, '--commit', COMMIT, '--rotulo', ROTULO, '--atual', 'true']);
     assert.equal(repetida.status, 1);
     assert.match(repetida.stderr, /SAIDA_INVALIDA/);
-    assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 1);
-    assert.equal(spawnSync(process.execPath, [SCRIPT, '--saida', saida, '--commit', COMMIT, '--rotulo', ROTULO, '--atual', 'talvez'], { encoding: 'utf8' }).status, 1);
+    assert.equal(executarCli([]).status, 1);
+    assert.equal(executarCli(['--saida', saida, '--commit', COMMIT, '--rotulo', ROTULO, '--atual', 'talvez']).status, 1);
   });
 });

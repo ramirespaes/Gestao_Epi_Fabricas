@@ -11,6 +11,7 @@ const { spawnSync } = require('node:child_process');
 
 const MODULO = path.resolve(__dirname, '../../cobertura/normalizar-lcov.js');
 const { normalizar, Recusa } = require(MODULO);
+const { ambienteParaCli } = require('./apoio-cobertura');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const lcov = (sf, linhas, extra = '') => `TN:\nSF:${sf}\nFN:1,f\nFNDA:1,f\nFNF:1\nFNH:1\n${linhas.map(([n, h]) => `DA:${n},${h}`).join('\n')}\nBRDA:1,0,0,1\nBRF:1\nBRH:1\nLF:${linhas.length}\nLH:${linhas.filter(([, h]) => h > 0).length}\n${extra}end_of_record\n`;
@@ -69,6 +70,15 @@ describe('normalizar-lcov: caso válido', () => {
     const r = normalizar(cenario(t));
     assert.deepEqual(r.uniaoBackend, { arquivos: 2, LF: 4, LH: 4 });
   });
+  test('inclui na união um arquivo presente somente na integração', (t) => {
+    const c = cenario(t, { relatorios: {
+      'cobertura-unitario': { 'lcov.info': lcov('src/a.js', [[1, 1]]), 'unitario.tap': 'ok 1\n' },
+      'cobertura-integracao': { 'integracao-lcov.info': lcov('src/a.js', [[1, 0]]) + lcov('scripts/s.js', [[1, 1]]), 'integracao.tap': 'ok 1\n' },
+    } });
+    const r = normalizar(c);
+    assert.deepEqual(r.uniaoBackend, { arquivos: 2, LF: 2, LH: 2 });
+    assert.match(fs.readFileSync(path.join(c.saida, 'integracao.lcov'), 'utf8'), /^SF:backend\/scripts\/s\.js$/m);
+  });
 });
 
 describe('normalizar-lcov: recusas (falha fechada)', () => {
@@ -98,14 +108,14 @@ describe('normalizar-lcov: linha de comando', () => {
   test('sucesso grava relatorios= no arquivo do GitHub; recusa sai com 1 sem ecoar conteúdo', (t) => {
     const c = cenario(t);
     const gh = path.join(path.dirname(c.saida), 'github-output');
-    const ok = spawnSync(process.execPath, [MODULO, '--artefatos', c.artefatos, '--fonte', c.fonte, '--saida', c.saida, '--saida-github', gh], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    const ok = spawnSync(process.execPath, [MODULO, '--artefatos', c.artefatos, '--fonte', c.fonte, '--saida', c.saida, '--saida-github', gh], { encoding: 'utf8', env: ambienteParaCli(MODULO, { PATH: process.env.PATH }) });
     assert.equal(ok.status, 0, ok.stderr);
     const linha = fs.readFileSync(gh, 'utf8').trim();
     assert.match(linha, /^relatorios=[^\n]+unitario\.lcov,[^\n]+integracao\.lcov,[^\n]+frontend\.lcov,[^\n]+hml\.lcov$/);
-    const ruim = spawnSync(process.execPath, [MODULO, '--artefatos', c.artefatos, '--fonte', c.fonte, '--saida', c.saida], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    const ruim = spawnSync(process.execPath, [MODULO, '--artefatos', c.artefatos, '--fonte', c.fonte, '--saida', c.saida], { encoding: 'utf8', env: ambienteParaCli(MODULO, { PATH: process.env.PATH }) });
     assert.equal(ruim.status, 1);
     assert.match(ruim.stderr, /^RECUSADO: SAIDA_EXISTENTE\b/m);
-    const uso = spawnSync(process.execPath, [MODULO, '--outra'], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    const uso = spawnSync(process.execPath, [MODULO, '--outra'], { encoding: 'utf8', env: ambienteParaCli(MODULO, { PATH: process.env.PATH }) });
     assert.equal(uso.status, 1);
     assert.match(uso.stderr, /^RECUSADO: USO\b/m);
   });
