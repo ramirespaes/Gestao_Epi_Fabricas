@@ -1,37 +1,38 @@
-# SafeWork — entrada de Codex
+# SafeWork — Governança e Diretrizes de Desenvolvimento
 
-Ramires decide; o ChatGPT orienta. Ramires define escopo e autorizações. Uma etapa aprovada abrange as leituras,
-edições e testes necessários ao escopo, sem nova aprovação por comando já incluído.
+O desenvolvimento do SafeWork segue critérios de segurança, integridade, rastreabilidade e controle de alterações. Como responsável pelo projeto, defino o escopo, os critérios de aceite e as autorizações de cada etapa.
 
-Antes de agir, leia [a governança comum](docs/governanca/agentes.md) e consulte
-[o índice por assunto](docs/README.md). Leia os contratos relacionados à tarefa;
-amplie a leitura por dependência ou segurança. Não carregue históricos completos
-por rotina. Identifique o repositório, worktree, branch e commit pertinentes.
+Uma etapa autorizada compreende as leituras, edições e testes necessários ao escopo aprovado, respeitando as restrições operacionais.
 
-## Salvaguardas universais
+Antes de iniciar qualquer atividade, consulte a [governança do projeto](docs/governanca/agentes.md), o [índice da documentação](docs/README.md) e os contratos técnicos relacionados à tarefa. Amplie a consulta somente quando necessário por dependência ou segurança.
 
-- Git de leitura permitido. Git de alteração somente com autorização específica.
-  Ramires decide; o ChatGPT orienta. Staging, commit e push
-  exigem seus gates; uma etapa não autoriza automaticamente a seguinte.
-- Preserve alterações locais, trabalho paralelo, duplicados, memórias, evidências
-  e arquivos congelados. Não sobrescreva o CLAUDE local do Totem, sua seção
-  operacional ou complemento externo sem autorização específica.
-- Preserve RBAC no servidor, isolamento multiempresa, criptografia, auditoria,
-  integridade e privacidade. Não exponha credenciais, tokens, cookies ou segredos.
-- Migrations históricas são imutáveis. Criar não autoriza aplicar. Testes de
-  migrations usam PostgreSQL real, ambiente autorizado e schema temporário
-  exclusivo, search_path restrito e cleanup; nunca aplicam no public.
-- Serviços e dados persistentes, backups reais, restauração, AWS e produção
-  mantêm autorizações próprias. Prefira serviços/portas existentes; não altere runtime por conveniência. Reinício de serviço local existente
-  pode integrar a etapa quando expressamente previsto e seguro.
-- Não amplie permissões, instale ferramentas ou contorne bloqueios para cumprir
-  esta governança. Mudanças permanentes exigem aprovação expressa.
-- Valide proporcionalmente ao risco, mantendo testes obrigatórios. Atualize o
-  contrato técnico afetado junto do desenvolvimento autorizado. Reutilize
-  evidências válidas com identificação e limites; não declare testes não feitos.
-- Histórico não é autorização. Pare ao concluir o escopo ou quando uma decisão
-  indispensável, risco ou operação protegida não abrangida impedir o avanço.
+## Diretrizes obrigatórias
 
-Aplique também as instruções de diretório efetivamente recebidas. Não presuma
-carregamento automático do CLAUDE.md nem dos links: a consulta à base comum e aos
-contratos relacionados é uma obrigação explícita desta entrada.
+- Identificar o repositório, worktree, branch e commit de referência.
+- Permitir operações Git de leitura. Operações de alteração exigem autorização específica.
+- Preservar alterações locais, trabalhos paralelos, duplicados, memórias, evidências e arquivos protegidos, incluindo as configurações operacionais e os complementos externos do Totem.
+- Manter RBAC no servidor, isolamento multiempresa, criptografia, auditoria, integridade e privacidade.
+- Proteger credenciais, tokens, cookies e demais informações sensíveis.
+- Preservar migrations históricas. A criação de uma migration não autoriza sua aplicação.
+- Utilizar PostgreSQL real nos testes de migrations, em ambiente autorizado, com schema temporário exclusivo, search_path restrito e limpeza controlada. Nunca aplicar migrations de teste no schema public.
+- Solicitar autorização específica para operações envolvendo serviços persistentes, backups, restauração, infraestrutura, AWS e produção.
+- Priorizar serviços e portas existentes. Reiniciar serviços locais somente quando previsto e autorizado.
+- Não instalar ferramentas, ampliar permissões, alterar o runtime por conveniência ou contornar controles de segurança.
+- Executar os testes obrigatórios, proporcionalmente ao risco, e registrar resultados comprovados.
+- Manter os contratos técnicos atualizados conforme as alterações autorizadas.
+- Reutilizar evidências válidas, identificando sua origem e limitações. Não declarar testes que não foram executados.
+- Interromper a execução ao concluir o escopo ou identificar riscos, conflitos e operações não autorizadas.
+
+## Controle de alterações
+
+A aprovação de uma etapa não autoriza automaticamente staging, commit, push, merge ou publicação.
+
+Decisões históricas não substituem autorizações vigentes. Divergências devem ser reconciliadas com a base aprovada e as orientações atuais.
+
+Alterações permanentes e modificações em registros de memória exigem autorização específica.
+
+## Aplicação das diretrizes
+
+Respeitar também as instruções específicas dos diretórios envolvidos. A consulta à governança comum e aos contratos técnicos é obrigatória, independentemente do carregamento automático de outros documentos.
+
+Não carregar históricos completos por rotina.
