@@ -1,5 +1,9 @@
 # Estado técnico de referência — 02/11/2026
 
+## Atualização datada — main de 30/11/2026
+
+Registrei a `main` remota em `69b73171ab8c7928b683638323c44f172127679b` após a PR #160. Na análise automática `bfc6b26f-c770-4ab9-a609-2c63e85ee0fa`, confirmei Quality Gate OK em cinco condições e cobertura ainda ausente; no workflow 46517904129, registei `skipped`. Depois, na E4, confirmei o [CI 46514668589, tentativa 2](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46514668589) e o [workflow SonarCloud 46536743146](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743146) com sucesso. Na análise `fdd43f1d-e07d-4969-b283-772bcca0a680`, confirmei cobertura geral 97,2%, backend 98,3%, frontend 94,9%, código novo 96,0%, Quality Gate OK em seis condições, zero issues e Security Hotspots, duplicação geral 3,9% e nova 0,0%, 112.814 ncloc e 876 arquivos. Mantenho a meta final de duplicação geral ≤ 2%. Na E4, o [Deploy HML 46536743187](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743187) recusou a reexecução por `PUBLICACAO_DUPLICADA`, sem publicação na AWS. Mantenho a fotografia de 02/11 abaixo como histórico, sem extrapolar seu estado de banco, homologação ou produção para esta data.
+
 Esta é uma fotografia documental, não uma declaração de produção ou auditoria nova
 de ambiente. Fonte de escrita: repositório principal identificado na AD-02, com
 CLAUDE/README iguais aos da main local; contratos associados à main local

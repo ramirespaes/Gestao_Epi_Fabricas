@@ -1,5 +1,13 @@
 # Testes, PostgreSQL e migrations
 
+## Resultados oficiais e cobertura — main de 30/11/2026
+
+No commit `69b73171ab8c7928b683638323c44f172127679b`, confirmei o [CI 46514668589](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46514668589) com os dois jobs aprovados. Registrei backend unitário 8.521 testes (8.392 aprovados, 0 falhas, 129 TODO), frontend 4.451 (4.423 aprovados, 0 falhas, 7 pulados, 21 TODO), HML com cobertura 1.333 (1.332 aprovados, 0 falhas, 1 pulado) e integração em PostgreSQL 16 efêmero 5.231 (5.226 aprovados, 0 falhas, 1 pulado, 4 TODO). O passo HML sem cobertura também passou, mas não o conto como quinta suíte distinta.
+
+Publiquei quatro artefatos `cobertura-*`: unitário, integração, frontend e HML. Cada um contém relatório LCOV, TAP e `SHA256SUMS`, com retenção de 14 dias. Antes do upload, valido relatório não vazio, caminhos `SF` relativos e existentes e ausência de padrões de credencial. Na normalização para o SonarCloud, valido os quatro manifestos, arquivos regulares e linhas `DA/LF/LH`, recuso links, arquivos de teste e caminhos fora do produto; uno unitário e integração por arquivo e linha sem dupla contagem. Só consolido linhas: funções e branches têm denominadores específicos por suíte, e statements não são medidos.
+
+Mantenho o gate de 75% de linhas do backend unitário. Antes da E4, a análise automática SonarCloud do mesmo SHA não tinha cobertura importada, avaliou cinco condições sem `new_coverage`, e o `workflow_run` 46517904129 ficou `skipped`. Na E4, confirmei o CI 46514668589 na tentativa 2 e o [workflow SonarCloud 46536743146](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743146) com sucesso; o scanner leu os quatro LCOV. Na análise `fdd43f1d-e07d-4969-b283-772bcca0a680`, medi cobertura geral oficial de **97,2%**, backend **98,3%**, frontend **94,9%** e código novo **96,0%**, com Quality Gate **OK em seis condições**, incluindo `new_coverage` acima do mínimo de 80%. Não apresento as projeções locais como medição oficial. Preservo como dívidas os casos TODO/pulados e a meta futura de duplicação geral ≤ 2%, ante os 3,9% medidos.
+
 Preparado em 02/11/2026 para revisão. Base técnica local: `efea5bad7fd433f699b78831a01c69866438f2ab`.
 Não comprova GitHub remoto, banco aplicado ou runtime ativo.
 

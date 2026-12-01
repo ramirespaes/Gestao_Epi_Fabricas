@@ -675,6 +675,16 @@ O sistema gera automaticamente o registro contendo:
 
 ---
 
+## Registro de implementação e qualidade — 30/11/2026
+
+Preservo esta RFC como a proposta original do sistema. Para distinguir intenção de entrega, registro a fotografia que confirmei na `main` `69b73171ab8c7928b683638323c44f172127679b`: implementei frontend web separado, API Node.js 22/CommonJS/Express 5, PostgreSQL 16, autenticação, RBAC no servidor, isolamento multiempresa, auditoria, operação de estoque e entregas por lote, solicitações, fluxo SST, ficha de EPI, relatórios e interfaces de Portal, Painel e Totem, nos limites dos contratos técnicos versionados. A presença de migration ou código no repositório não comprova aplicação em banco persistente nem publicação em AWS.
+
+Na evolução de qualidade de novembro, registrei 1.124 issues abertas e duplicação geral de 4,1% na análise do `1a4192b` em 27/11 UTC (26/11 BRT); no `3fd43d9`, registrei 804 issues e Quality Gate `ERROR`. Em 30/11, confirmei zero issues e Quality Gate OK em cinco condições na análise automática do commit de referência, ainda sem cobertura importada. Depois, na E4 aprovada, confirmei pela análise `fdd43f1d-e07d-4969-b283-772bcca0a680` do mesmo commit cobertura geral de 97,2%, backend de 98,3%, frontend de 94,9% e código novo de 96,0%. Registrei Quality Gate OK em seis condições, incluindo `new_coverage`, zero bugs, vulnerabilidades, code smells e Security Hotspots, duplicação geral de 3,9%, duplicação nova de 0,0%, 112.814 ncloc e 876 arquivos. Mantenho a meta final de duplicação geral de até 2% como dívida técnica.
+
+Organizei o CI em testes unitários, frontend, scripts HML e integração PostgreSQL 16 efêmero, com quatro relatórios LCOV conferidos por SHA-256. Separei a análise SonarCloud em um `workflow_run` dependente do CI, com controles A1 para links simbólicos e A2 para a correspondência entre PR, `main` e árvore testada. Protegi a `main` com RS-1, RS-2 e `CODEOWNERS`. Confirmei o [CI da main, tentativa 2](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46514668589) e o [workflow SonarCloud](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743146) com sucesso na E4. O [Deploy HML](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743187) recusou a reexecução por `PUBLICACAO_DUPLICADA`, sem publicação na AWS. Identifiquei U+FFFD como origem do aviso de encoding, ainda sem correção, e não confirmei a origem do erro de Protobuf. Mantenho os números, as fontes e os limites no README e nos contratos técnicos.
+
+---
+
 # 📋 Parecer do Comitê de Avaliação
 
 > [!NOTE]
