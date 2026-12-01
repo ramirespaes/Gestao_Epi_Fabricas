@@ -27,7 +27,7 @@ const MENSAGENS = Object.freeze({
 
 const MAX_DETALHES = 200;
 const MAX_NOME = 160;
-const A_ESCAPAR = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}�]/gu;
+const A_ESCAPAR = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\uFFFD]/gu;
 
 class ErroImportacaoPadrao extends Error {
   constructor(codigo, detalhes = [], opcoes = undefined) {
