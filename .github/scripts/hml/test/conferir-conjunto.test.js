@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { ambienteParaCli } = require('./apoio-cobertura');
 
 const RAIZ = path.resolve(__dirname, '../../../..');
 const ARQ = path.join(RAIZ, '.github/scripts/hml/conferir-conjunto.js');
@@ -227,7 +228,7 @@ describe('linha de comando', () => {
       PATH: process.env.PATH, HML_COMMIT: COMMIT, HML_ROTULO: ROTULO, HML_RELEASE_SHA256: shaDe(c.frontendDir), HML_FRONTEND_DIR: c.frontendDir,
       HML_RELEASE_BACKEND_DIR: c.backendDir, HML_CONJUNTO_SAIDA: saida, GITHUB_STEP_SUMMARY: resumo, GITHUB_OUTPUT: outputs, ...extra,
     };
-    const r = spawnSync(process.execPath, [ARQ], { env, encoding: 'utf8', timeout: 60000 });
+    const r = spawnSync(process.execPath, [ARQ], { env: ambienteParaCli(ARQ, env), encoding: 'utf8', timeout: 60000 });
     return { r, saida, resumo, outputs };
   };
 

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { ambienteParaCli } = require('./apoio-cobertura');
 const { validarEventoAutomatico, conferirAtualidade, TITULO, REPOSITORIO } = require('../validar-automatico');
 const { validarCommit } = require('../validar-commit');
 
@@ -144,7 +145,7 @@ describe('corrida entre commits', () => {
 });
 
 describe('linha de comando (como o workflow a executa)', () => {
-  const executar = (args, env = {}) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+  const executar = (args, env = {}) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: ambienteParaCli(SCRIPT, { PATH: process.env.PATH, ...env }) });
   const gravar = (f) => { const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'hml-auto-')); const arq = path.join(dir, 'fatos.json'); fs.writeFileSync(arq, JSON.stringify(f)); return { dir, arq }; };
 
   test('--fatos válido sai com 0; inválido sai com 1 e informa o código sem expor dados', () => {

@@ -15,6 +15,7 @@ const backend = JSON.parse(ler('backend/package.json')).scripts;
 const frontend = JSON.parse(ler('frontend/package.json')).scripts;
 const APOIO = path.join(RAIZ, '.github/scripts/hml/test/apoio-cobertura.js');
 const PREPARAR = path.join(RAIZ, '.github/scripts/cobertura/preparar-artefato.js');
+const { ambienteParaCli } = require('./apoio-cobertura');
 const UPLOAD = 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02';
 
 function blocoDoJob(nome) {
@@ -131,6 +132,27 @@ describe('apoio-cobertura.js', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, 'false');
   });
+  test('só o CLI autorizado recebe cobertura; um filho sensível permanece sem a variável', () => {
+    const destino = fs.mkdtempSync(path.join(os.tmpdir(), 'cob-v8-cli-'));
+    try {
+      const programa = `
+        const { spawnSync } = require('node:child_process');
+        const { ambienteParaCli } = require(${JSON.stringify(APOIO)});
+        const filho = (env) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String("NODE_V8_COVERAGE" in process.env))'], { env, encoding: 'utf8' }).stdout;
+        const minimo = { PATH: process.env.PATH };
+        const autorizado = filho(ambienteParaCli(${JSON.stringify(PREPARAR)}, minimo));
+        const sensivel = filho(minimo);
+        let recusou = false;
+        try { ambienteParaCli('/fora/nao-autorizado.js', minimo); } catch { recusou = true; }
+        process.stdout.write(JSON.stringify({ global: 'NODE_V8_COVERAGE' in process.env, autorizado, sensivel, recusou }));
+      `;
+      const r = spawnSync(process.execPath, ['--require', APOIO, '-e', programa], { env: { PATH: process.env.PATH, NODE_V8_COVERAGE: destino }, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(JSON.parse(r.stdout), { global: false, autorizado: 'true', sensivel: 'false', recusou: true });
+    } finally {
+      fs.rmSync(destino, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('preparar-artefato.js', () => {
@@ -142,7 +164,7 @@ describe('preparar-artefato.js', () => {
     return { base, dir };
   };
   const lcov = (sf) => `TN:\nSF:${sf}\nDA:1,1\nLF:1\nLH:1\nend_of_record\n`;
-  const preparar = (dir, base) => spawnSync(process.execPath, [PREPARAR, dir, base], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  const preparar = (dir, base) => spawnSync(process.execPath, [PREPARAR, dir, base], { encoding: 'utf8', env: ambienteParaCli(PREPARAR, { PATH: process.env.PATH }) });
   const limpar = (...ds) => { for (const d of ds) fs.rmSync(d, { recursive: true, force: true }); };
 
   test('caso válido: grava SHA256SUMS ordenado com os relatórios', () => {
@@ -178,6 +200,14 @@ describe('preparar-artefato.js', () => {
       limpar(base, dir);
     }
   });
+  test('recusa LCOV sem nenhum SF e não grava SHA256SUMS', () => {
+    const { base, dir } = novo();
+    fs.writeFileSync(path.join(dir, 'x-lcov.info'), 'TN:\nDA:1,1\nLF:1\nLH:1\nend_of_record\n');
+    fs.writeFileSync(path.join(dir, 'x.tap'), 'ok 1\n');
+    recusado(preparar(dir, base), 'LCOV_SEM_ARQUIVOS');
+    assert.equal(fs.existsSync(path.join(dir, 'SHA256SUMS')), false);
+    limpar(base, dir);
+  });
   test('com --recusar-testes, recusa LCOV que contabilize arquivo de teste; sem a opção, o mesmo LCOV é aceito', () => {
     for (const sf of ['test/a.test.js', '.github/scripts/hml/test/apoio.js', 'src/a.test.js']) {
       const { base, dir } = novo();
@@ -185,7 +215,7 @@ describe('preparar-artefato.js', () => {
       fs.writeFileSync(path.join(base, sf), 'x\n');
       fs.writeFileSync(path.join(dir, 'x-lcov.info'), lcov('src/a.js') + lcov(sf));
       fs.writeFileSync(path.join(dir, 'x.tap'), 'ok 1\n');
-      recusado(spawnSync(process.execPath, [PREPARAR, dir, base, '--recusar-testes'], { encoding: 'utf8', env: { PATH: process.env.PATH } }), 'SF_DE_TESTE');
+      recusado(spawnSync(process.execPath, [PREPARAR, dir, base, '--recusar-testes'], { encoding: 'utf8', env: ambienteParaCli(PREPARAR, { PATH: process.env.PATH }) }), 'SF_DE_TESTE');
       assert.equal(fs.existsSync(path.join(dir, 'SHA256SUMS')), false);
       assert.equal(preparar(dir, base).status, 0, `controle sem a opção: ${sf}`);
       limpar(base, dir);
@@ -193,7 +223,7 @@ describe('preparar-artefato.js', () => {
   });
   test('recusa opção desconhecida', () => {
     const { base, dir } = novo();
-    recusado(spawnSync(process.execPath, [PREPARAR, dir, base, '--outra'], { encoding: 'utf8', env: { PATH: process.env.PATH } }), 'USO');
+    recusado(spawnSync(process.execPath, [PREPARAR, dir, base, '--outra'], { encoding: 'utf8', env: ambienteParaCli(PREPARAR, { PATH: process.env.PATH }) }), 'USO');
     limpar(base, dir);
   });
   test('recusa conteúdo com padrão de credencial e não ecoa o valor', () => {

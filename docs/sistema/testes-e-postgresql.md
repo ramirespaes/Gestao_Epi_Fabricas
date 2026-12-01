@@ -27,6 +27,9 @@ preflight, frontend por test:ci e HML de deploy/ e .github/scripts/), cada um
 conferido por .github/scripts/cobertura/preparar-artefato.js e publicado como
 artefato cobertura-* com SHA256SUMS e 14 dias de retenção. A consolidada é só de
 linhas; branches e funções do Node ficam por suíte; statements não são medidos.
+Na suíte HML, o apoio remove NODE_V8_COVERAGE do ambiente global dos testes e a
+repassa somente aos subprocessos de CLI dos seis scripts de .github cobertos
+por testes específicos; subprocessos sensíveis conservam o ambiente isolado.
 Nenhuma exclusão nova de cobertura; a única segue sendo src/server.js.
 Análise SonarCloud pelo CI (PR B): .github/workflows/sonarcloud.yml por
 workflow_run do CI, inativo sem vars.SONAR_CI_HABILITADO=true; normaliza os 4
