@@ -1,5 +1,11 @@
 # Segurança, autenticação, RBAC e privacidade
 
+## Controles de CI e da análise — main de 30/11/2026
+
+Na referência `69b73171ab8c7928b683638323c44f172127679b`, protejo a `main` com RS-1 sem bypass e RS-2 com revisão obrigatória, code owner, último push, conversas resolvidas e bypass só do meu usuário por PR. Aplico `CODEOWNERS` a `.github/`, configurações SonarCloud, `deploy/`, packages e lockfiles. No merge #160, confirmei pelas avaliações do GitHub que todas as regras do RS-1 passaram; a revisão do RS-2 falhou e a suíte registrou bypass. Não tenho ensaio prático de merge com checks pendentes ou falhos.
+
+No workflow SonarCloud, valido a origem e o SHA do CI, rejeito links simbólicos no commit analisado (A1) e recuso PR cujo head esteja atrás da `main` (A2). Uso código e propriedades da `main` confiável para normalizar artefatos; não executo o commit analisado. Confiro SHA-256 e caminhos dos LCOV antes do scanner. Configurei o passo do scanner para receber `SONAR_TOKEN` pelo environment `sonarcloud`; no merge, o workflow ficou inativo. Na E4, confirmei o [run 46536743146](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743146) com sucesso e Quality Gate OK em seis condições, zero issues, bugs, vulnerabilidades, code smells e Security Hotspots. Identifiquei U+FFFD em `backend/src/utils/pacote-padrao-erros.js:30` como origem do aviso de encoding, sem corrigir o aviso; não confirmei a origem do erro de Protobuf. Não uso o Quality Gate como autorização para deploy: o CD HML recusou a reexecução por `PUBLICACAO_DUPLICADA` antes de qualquer publicação na AWS.
+
 Preparado em 02/11/2026 para revisão. Base técnica local: `efea5bad7fd433f699b78831a01c69866438f2ab`.
 Não comprova GitHub remoto, banco aplicado ou runtime ativo.
 

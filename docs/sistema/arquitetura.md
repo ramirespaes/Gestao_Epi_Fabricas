@@ -1,5 +1,9 @@
 # Arquitetura e fontes técnicas
 
+## Fotografia implementada na main — 30/11/2026
+
+Uso como referência o commit `69b73171ab8c7928b683638323c44f172127679b`. Mantenho a separação entre frontend web e backend Node.js 22/CommonJS/Express 5, com PostgreSQL 16, controllers HTTP, services de negócio e repositories SQL. No servidor, aplico autenticação, RBAC, isolamento por empresa e auditoria; os contratos específicos abaixo preservam o desenho das funcionalidades. Para integração contínua, uso `ci.yml` com quatro suítes e `sonarcloud.yml` separado por `workflow_run`: no merge, o segundo fluxo estava inativo; na E4, confirmei sua execução bem-sucedida no [run 46536743146](https://github.com/ramirespaes/Gestao_Epi_Fabricas/actions/runs/46536743146), com quatro LCOV importados e cobertura geral oficial de 97,2%. Não trato a arquitetura versionada como prova de runtime, migration aplicada ou publicação. Os detalhes verificáveis de CI e cobertura constam de `testes-e-postgresql.md`.
+
 Preparado em 02/11/2026 para revisão. Base técnica local: `efea5bad7fd433f699b78831a01c69866438f2ab`.
 Não comprova GitHub remoto, banco aplicado ou runtime ativo.
 
