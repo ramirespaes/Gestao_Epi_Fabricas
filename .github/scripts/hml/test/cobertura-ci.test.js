@@ -55,9 +55,9 @@ describe('cobertura no CI: comandos dos pacotes', () => {
     assert.match(backend['pretest:integracao:ci'], /&& node --require dotenv\/config test\/integracao\/preflight-banco\.js$/);
     assert.equal(backend['test:integracao'], 'node --require dotenv/config --require ./test/setup.js --require ./test/integracao/exigir-banco-de-teste.js --test --test-concurrency=1 "test/integracao/**/*.integration.js"');
   });
-  test('frontend test:ci mede só as pastas de produto (vendor incluído), exclui só os testes e grava fora da árvore', () => {
+  test('frontend test:ci mede os cinco diretórios de código próprio, exclui só os testes e grava fora da árvore', () => {
     const c = frontend['test:ci'];
-    assert.deepEqual(inclusoes(c), ['js/**', 'portal/**', 'painel-privado/**', 'totem/**', 'publicacao/**', 'vendor/**']);
+    assert.deepEqual(inclusoes(c), ['js/**', 'portal/**', 'painel-privado/**', 'totem/**', 'publicacao/**']);
     assert.deepEqual(exclusoes(c), ['test/**']);
     assert.match(c, /--test-reporter-destination="\$\{COBERTURA_DIR:\?COBERTURA_DIR ausente\}\/frontend\/frontend-lcov\.info"/);
     assert.match(c, / "test\/\*\*\/\*\.test\.js"$/);
