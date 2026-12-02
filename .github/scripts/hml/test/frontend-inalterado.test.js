@@ -43,11 +43,31 @@ const PROTEGIDOS = {
   // S8264: actions: read saiu do topo e foi para o job validar; desfeita essa mudança, o hash 1e4a6bf8… se mantém.
   '.github/workflows/deploy-hml.yml': '41fad287387070e2f446700ce680998d510d790c8cdc97e207d112b025bfaddf',
 };
-const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(RAIZ, rel))).digest('hex');
+const HASHES_ATUAIS = {
+  '.github/workflows/ci.yml': '061c178bad954002658c917b22be6e3a9a5d843fd8626a31f368ffa5b83eea91',
+  '.github/workflows/deploy-hml-backend.yml': 'fb8726a0a616b4e237425694a8831ff13a02d284f50740db9fc891f71f588cae',
+  '.github/workflows/deploy-hml.yml': '8dc676a67f66490d8a6a59972d795d072f0b29556b419490d492f243b1733381',
+};
+const comPinsAnteriores = (rel, texto) => [
+  ['actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1', rel === '.github/workflows/ci.yml' ? 'actions/checkout@v4' : 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2'],
+  ['actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0', rel === '.github/workflows/ci.yml' ? 'actions/setup-node@v4' : 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0'],
+  ['actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2', 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2'],
+  ['actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2', 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0'],
+  ['aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2', 'aws-actions/configure-aws-credentials@b47578312673ae6fa5b5096b330d9fbac3d116df # v4.2.1'],
+].reduce((atual, [novo, anterior]) => atual.replaceAll(novo, anterior), texto);
+const sha = (conteudo) => crypto.createHash('sha256').update(conteudo).digest('hex');
 
 describe('preservação do frontend e das proteções do backend', () => {
   for (const [rel, esperado] of Object.entries(PROTEGIDOS)) {
-    test(`hash inalterado: ${rel}`, () => assert.equal(sha(rel), esperado));
+    test(`hash inalterado: ${rel}`, () => {
+      const conteudo = fs.readFileSync(path.join(RAIZ, rel));
+      if (HASHES_ATUAIS[rel]) {
+        assert.equal(sha(conteudo), HASHES_ATUAIS[rel], rel);
+        assert.equal(sha(comPinsAnteriores(rel, conteudo.toString('utf8'))), esperado, rel);
+      } else {
+        assert.equal(sha(conteudo), esperado, rel);
+      }
+    });
   }
 
   test('o agente do frontend continua recusando o componente backend', () => {
