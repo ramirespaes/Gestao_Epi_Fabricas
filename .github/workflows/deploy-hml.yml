@@ -78,14 +78,14 @@ jobs:
           esac
 
       - name: Checkout da main (história completa, sem credenciais persistidas)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false
 
       - name: Node 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
 
@@ -177,7 +177,7 @@ jobs:
       artifact_id: ${{ steps.artefato.outputs.artifact-id }}
     steps:
       - name: Checkout exato do commit validado
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validar.outputs.commit }}
           persist-credentials: false
@@ -190,7 +190,7 @@ jobs:
           [ -z "$(git status --porcelain)" ] || { echo "árvore de trabalho não está limpa"; exit 1; }
 
       - name: Node 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
 
@@ -220,7 +220,7 @@ jobs:
 
       - name: Guardar release como artefato da execução
         id: artefato
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ needs.validar.outputs.rotulo }}
           path: ${{ runner.temp }}/release
@@ -240,13 +240,13 @@ jobs:
       id-token: write
     steps:
       - name: Checkout do controlador imutável desta execução
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
 
       - name: Node 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
 
@@ -261,7 +261,7 @@ jobs:
           node .github/scripts/hml/validar-automatico.js --atualidade
 
       - name: Baixar somente o artefato produzido nesta execução
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.empacotar.outputs.artifact_id }}
           merge-multiple: true
@@ -281,7 +281,7 @@ jobs:
           node -e 'const p = require("./deploy/hml/cd/protocolo"); const e = process.env; p.validarDestino(e); p.conferirRelease({dir:e.HML_RELEASE_DIR, commit:e.HML_COMMIT, rotulo:e.HML_ROTULO, releaseSha256:e.HML_RELEASE_SHA256});'
 
       - name: Credenciais AWS temporárias por OIDC
-        uses: aws-actions/configure-aws-credentials@b47578312673ae6fa5b5096b330d9fbac3d116df # v4.2.1
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.HML_AWS_ROLE_ARN }}
           aws-region: ${{ vars.HML_AWS_REGION }}
@@ -323,7 +323,7 @@ jobs:
       # Só a main do próprio repositório (S7631), nunca um ref vindo do evento. O job só roda quando o commit validado é
       # a cabeça da main; se ela avançou, a conferência seguinte interrompe o job antes de qualquer script.
       - name: Checkout da main (precisa ser exatamente o commit validado)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
@@ -336,7 +336,7 @@ jobs:
           [ -z "$(git status --porcelain)" ] || { echo "árvore de trabalho não está limpa"; exit 1; }
 
       - name: Node 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
 
@@ -352,7 +352,7 @@ jobs:
           cd "$RUNNER_TEMP/release-backend/backend" && sha256sum -c --quiet ../manifesto-backend.sha256
 
       - name: Baixar somente o artefato do frontend produzido nesta execução
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.empacotar.outputs.artifact_id }}
           merge-multiple: true
@@ -369,7 +369,7 @@ jobs:
         run: node .github/scripts/hml/conferir-conjunto.js
 
       - name: Guardar release do backend e o conjunto como artefato da execução (não é publicação)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-backend-${{ needs.validar.outputs.rotulo }}
           path: |
