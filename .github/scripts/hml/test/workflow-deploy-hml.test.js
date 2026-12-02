@@ -12,10 +12,10 @@ const path = require('node:path');
 const REPO = path.resolve(__dirname, '..', '..', '..', '..');
 const CAMINHO = path.join(REPO, '.github', 'workflows', 'deploy-hml.yml');
 const texto = fs.readFileSync(CAMINHO, 'utf8');
-const pins = { '11bd71901bbe5b1630ceea73d27597364c9af683': 'v4', '49933ea5288caeca8642d1e84afbd3f7d6820020': 'v4', 'ea165f8d65b6e75b540449e92b4886f43607fa02': 'v4' };
+const pins = { '3d3c42e5aac5ba805825da76410c181273ba90b1': 'v7', '949feb2413d6458794dcd2491c4babbbce0c15c1': 'v7', 'cf430e030ddbb5b0abf93d22962f4752f3646cd9': 'v7' };
 const preparacao = texto.split('\n  publicar:\n')[0];
 const semComentarios = preparacao.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n').replace(/@([0-9a-f]{40})[^\n]*/g, (_, sha) => `@${pins[sha] || sha}`);
-const ACOES_PERMITIDAS = new Set(['actions/checkout@v4', 'actions/setup-node@v4', 'actions/upload-artifact@v4']);
+const ACOES_PERMITIDAS = new Set(['actions/checkout@v7', 'actions/setup-node@v7', 'actions/upload-artifact@v7']);
 
 describe('deploy-hml.yml — validar e empacotar continuam sem capacidade de publicar', () => {
   test('gatilhos: somente workflow_run do CI (main, concluído) e o workflow_dispatch manual, com commit e confirmação obrigatórios', () => {
@@ -65,7 +65,7 @@ describe('deploy-hml.yml — validar e empacotar continuam sem capacidade de pub
   });
 
   test('todo checkout é sem credenciais persistidas; o job de pacotes usa o commit validado e o de validação lê a main', () => {
-    const checkouts = [...semComentarios.matchAll(/uses: actions\/checkout@v4\n((?:\s+.*\n)+?)\s*(?:- name:|$)/g)].map((m) => m[1]);
+    const checkouts = [...semComentarios.matchAll(/uses: actions\/checkout@v7\n((?:\s+.*\n)+?)\s*(?:- name:|$)/g)].map((m) => m[1]);
     assert.equal(checkouts.length, 2);
     for (const c of checkouts) assert.match(c, /persist-credentials: false/);
     assert.match(checkouts[0], /ref: main/);
@@ -118,7 +118,7 @@ describe('deploy-hml.yml — validar e empacotar continuam sem capacidade de pub
     assert.match(semComentarios, /node \.github\/scripts\/hml\/gerar-release\.js --saida/);
     assert.match(semComentarios, /sha256sum -c --quiet \.\.\/manifesto-portal\.sha256/);
     assert.match(semComentarios, /sha256sum -c --quiet \.\.\/manifesto-painel\.sha256/);
-    assert.match(semComentarios, /uses: actions\/upload-artifact@v4/);
+    assert.match(semComentarios, /uses: actions\/upload-artifact@v7/);
     assert.match(semComentarios, /if-no-files-found: error/);
     assert.match(semComentarios, /retention-days: 14/);
     assert.match(semComentarios, /node --test test\/publicacao\.test\.js test\/publicacao-painel\.test\.js/);

@@ -16,7 +16,7 @@ const frontend = JSON.parse(ler('frontend/package.json')).scripts;
 const APOIO = path.join(RAIZ, '.github/scripts/hml/test/apoio-cobertura.js');
 const PREPARAR = path.join(RAIZ, '.github/scripts/cobertura/preparar-artefato.js');
 const { ambienteParaCli } = require('./apoio-cobertura');
-const UPLOAD = 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02';
+const UPLOAD = 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9';
 
 function blocoDoJob(nome) {
   const ini = yaml.indexOf(`\n  ${nome}:\n`);

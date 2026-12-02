@@ -1,7 +1,7 @@
 'use strict';
 // 3B-4: o deploy-hml.yml passa a preparar e conferir o backend do MESMO commit, num job à parte, sem credenciais, sem
 // environment e sem entregar pedido. Tudo o que já existia (gatilhos, validação, pacotes e publicação do Portal e do
-// Painel) fica byte a byte como estava: o texto anterior ao job novo tem o hash do arquivo original.
+// Painel) fica byte a byte como estava, descontadas as atualizações autorizadas dos pins de Actions.
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -15,6 +15,13 @@ const HASH_ORIGINAL = '1e4a6bf81ff7b50d107a25a23a27d0ccc8ae4ab8b276b0c6dc97f20c2
 // O nome do job não tem hífen de propósito: os testes existentes reconhecem a fronteira entre jobs por \w+.
 const MARCA = '\n  conjunto:\n';
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const comPinsAnteriores = (texto) => [
+  ['actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1', 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2'],
+  ['actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0', 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0'],
+  ['actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2', 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2'],
+  ['actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2', 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0'],
+  ['aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2', 'aws-actions/configure-aws-credentials@b47578312673ae6fa5b5096b330d9fbac3d116df # v4.2.1'],
+].reduce((atual, [novo, anterior]) => atual.replaceAll(novo, anterior), texto);
 const semComentarios = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 const partes = yaml.split(MARCA);
 const job = partes.length === 2 ? semComentarios(partes[1]) : '';
@@ -31,15 +38,15 @@ describe('preservação do frontend e dos controles existentes', () => {
     assert.match(MARCA, /^\n {2}\w+:\n$/);
   });
 
-  test('tudo o que vem antes do job novo é o arquivo original, byte a byte (gatilhos, validar, empacotar e publicar)', () => {
+  test('antes do job novo, somente os pins Node 24 diferem do arquivo original', () => {
     const anterior = yaml.slice(0, yaml.indexOf(MARCA) + 1);
     const semComentarioFinal = anterior.replace(/(\n {2}#[^\n]*)+\n$/, '\n').replace(/\n\n$/, '\n');
-    // S8264 é a única diferença admitida: desfeita, o texto volta ao hash original.
+    // Desfaz S8264 e os pins para comparar com o hash original.
     const DO_VALIDAR = '    # S8264: actions: read só aqui, onde a API lista as execuções do CI.\n    permissions:\n      contents: read\n      actions: read\n';
     assert.equal(semComentarioFinal.split(DO_VALIDAR).length, 2, 'bloco de permissões do validar, uma única vez');
     assert.equal(semComentarioFinal.split('\npermissions:\n  contents: read\n\n').length, 2, 'topo só com contents: read');
     const semS8264 = semComentarioFinal.replace(DO_VALIDAR, '').replace('\npermissions:\n  contents: read\n\n', '\npermissions:\n  contents: read\n  actions: read\n\n');
-    assert.equal(sha(semS8264), HASH_ORIGINAL);
+    assert.equal(sha(comPinsAnteriores(semS8264)), HASH_ORIGINAL);
   });
 
   test('os jobs são exatamente os três de antes mais o novo, nesta ordem', () => {
@@ -222,7 +229,7 @@ describe('job conjunto: checkout e conferência antes de qualquer script', () =>
   test('S7631: o checkout é da main do próprio repositório, nunca de um ref vindo do evento ou das saídas de outro job', () => {
     const checkout = blocoDoPasso(passos[0]);
     assert.equal(passos[0], 'Checkout da main (precisa ser exatamente o commit validado)');
-    assert.match(checkout, /uses: actions\/checkout@11bd71901bbe5b1630ceea73d27597364c9af683[^\n]*\n\s+with:\n\s+ref: main\n\s+persist-credentials: false\n?$/);
+    assert.match(checkout, /uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1[^\n]*\n\s+with:\n\s+ref: main\n\s+persist-credentials: false\n?$/);
     assert.doesNotMatch(checkout, /\$\{\{|repository:|token:|fetch-depth/, 'nenhuma expressão, outro repositório, credencial ou histórico');
     assert.equal((job.match(/uses: actions\/checkout@/g) || []).length, 1, 'um único checkout no job');
     assert.doesNotMatch(job, /github\.workflow_sha|github\.event\.workflow_run\.head_sha|ref: \$\{\{/);
@@ -322,7 +329,7 @@ describe('job conjunto: demais contratos', () => {
 
   test('baixa somente o artefato do frontend desta execução, pelo identificador', () => {
     const baixar = blocoDoPasso('Baixar somente o artefato do frontend');
-    assert.match(baixar, /uses: actions\/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093/);
+    assert.match(baixar, /uses: actions\/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333/);
     assert.match(baixar, /artifact-ids: \$\{\{ needs\.empacotar\.outputs\.artifact_id \}\}/);
     assert.doesNotMatch(baixar, /run-id:|repository:|github-token|name:\s*release/);
   });
@@ -339,7 +346,7 @@ describe('job conjunto: demais contratos', () => {
 
   test('guarda a release do backend e o conjunto só como artefato de retenção curta, depois de conferidos', () => {
     const guardar = blocoDoPasso('Guardar release do backend');
-    assert.match(guardar, /uses: actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
+    assert.match(guardar, /uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9/);
     assert.match(guardar, /if-no-files-found: error/);
     assert.match(guardar, /retention-days: 14/);
     assert.ok(job.indexOf('conferir-conjunto.js') < job.indexOf('upload-artifact'));
@@ -484,14 +491,17 @@ describe('controles de autorização e segurança não mudaram', () => {
     assert.ok(publicar.indexOf('validar-automatico.js --atualidade') < publicar.indexOf('uses: aws-actions/'));
   });
 
-  test('os scripts de validação, o protocolo, o publicador e o workflow do backend seguem com os hashes da main', () => {
+  test('scripts e workflow do backend preservam os hashes históricos, descontados os pins Node 24', () => {
     const esperado = {
       'deploy/hml/cd/protocolo.js': '5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61',
       'deploy/hml/cd/publicar.js': '6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a',
       'deploy/hml/instalador/coordenacao.js': '49040411b3cb721234879c627d7f65dfd4141690e51f882841abd4158cefabfb', // 3B-2B-3B (D1); S7773 NaN -> Number.NaN
       '.github/workflows/deploy-hml-backend.yml': 'f1f3afb14770541fa86dfb7f1797fdf15ab30ee257f87a8afabade93ed52b0e1',
     };
-    for (const [rel, hash] of Object.entries(esperado)) assert.equal(sha(fs.readFileSync(path.join(RAIZ, rel))), hash, rel);
+    for (const [rel, hash] of Object.entries(esperado)) {
+      const conteudo = fs.readFileSync(path.join(RAIZ, rel));
+      assert.equal(sha(rel.endsWith('.yml') ? comPinsAnteriores(conteudo.toString('utf8')) : conteudo), hash, rel);
+    }
   });
 
   test('o backend continua bloqueado: nenhum provedor homologado e a política ainda responde COORDENACAO_NAO_HOMOLOGADA', () => {
