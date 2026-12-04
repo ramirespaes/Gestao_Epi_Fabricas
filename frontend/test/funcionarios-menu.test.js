@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const P = require('../js/permissoes-efetivas');
-const { abrirPagina } = require('./helpers/dom-pagina');
+const { abrirPagina, lerComMoldura } = require('./helpers/dom-pagina');
 
 /**
  * Gestão de Funcionários — entrada no menu lateral (RED/GREEN da integração de navegação).
@@ -16,7 +16,7 @@ const { abrirPagina } = require('./helpers/dom-pagina');
  * (employeeHistory.visualizar); criar e editar são capacidades dentro da página, nunca itens de menu.
  */
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const COM_MENU = fs.readdirSync(path.join(RAIZ, 'pages')).filter((f) => f.endsWith('.html') && /data-pagina="userAdmin"/.test(ler(`pages/${f}`))).sort();
 
 const LINK = '<a href="funcionarios.html" data-pagina="funcionarios" style="display:none"><div class="nav-icon teal">people</div>Cadastro de Colaboradores</a>';

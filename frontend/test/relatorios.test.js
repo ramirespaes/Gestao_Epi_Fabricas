@@ -2,7 +2,7 @@
 
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { abrirPagina, ler, semComentarios, semComentariosHtml } = require('./helpers/dom-pagina');
+const { abrirPagina, lerComMoldura: ler, semComentarios, semComentariosHtml } = require('./helpers/dom-pagina');
 
 const R = require('../js/relatorios');
 

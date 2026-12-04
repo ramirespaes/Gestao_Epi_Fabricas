@@ -2,7 +2,7 @@
 
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { abrirPagina, ler, semComentarios, semComentariosHtml } = require('./helpers/dom-pagina');
+const { abrirPagina, ler, lerComMoldura, semComentarios, semComentariosHtml } = require('./helpers/dom-pagina');
 
 const E = require('../js/entregas-epi-historico');
 
@@ -298,12 +298,12 @@ describe('EPIs Entregues — página (DOM simulado, sessão e permissões reais)
 });
 
 describe('EPIs Entregues — inspeção estática', () => {
-  const html = ler(ARQUIVO);
+  const html = lerComMoldura(ARQUIVO);
   const codigo = semComentariosHtml ? semComentariosHtml(html) : html;
 
   test('página integrada: sem protótipo, sem login simulado, sem quiosque, sem biblioteca remota, módulos na ordem e menu com o item ativo', () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/entregas-epi-historico.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/entregas-epi-historico.js']);
     for (const proibido of [/db-api\.js/, /main\.js/, /xlsx/i, /loginScreen/, /Cobresul/, /doLogin/, /kiosk/i, /localStorage|sessionStorage/, /innerHTML/, /cdn\.jsdelivr/]) {
       assert.equal(proibido.test(codigo), false, `contém ${proibido}`);
     }

@@ -10,6 +10,7 @@ const EpiHttp = require('../js/api-http');
 const T = require('../js/tema');
 const P = require('../js/permissoes-efetivas');
 const { lerAllowlist } = require('../publicacao/empacotar');
+const { lerComMoldura } = require('./helpers/dom-pagina');
 
 /**
  * Configurações (pages/config.html + js/configuracoes.js): tela pessoal da
@@ -20,7 +21,7 @@ const { lerAllowlist } = require('../publicacao/empacotar');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const modulo = () => require('../js/configuracoes');
 
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });

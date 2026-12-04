@@ -77,8 +77,11 @@ describe('reports.html — overlay pelo script comum e ternário simplificado', 
 
   test('sem overlay na marcação (S6848); a topbar e o pagina-base.js, que cria o overlay antes dela, continuam', () => {
     assert.equal(html.includes('mobile-overlay'), false);
-    const topbar = html.indexOf('<div class="mobile-topbar">');
-    assert.ok(topbar > 0 && html.indexOf('<script src="../js/pagina-base.js"></script>') > topbar);
+    const { abrirPagina } = require('./helpers/dom-pagina');
+    const pagina = abrirPagina('pages/reports.html');
+    assert.equal(pagina.consulta('.mobile-topbar').length, 1);
+    assert.equal(pagina.consulta('.mobile-overlay').length, 1);
+    assert.ok(html.indexOf('<script src="../js/pagina-base.js"></script>') < html.indexOf('<script src="../js/moldura-paginas.js"></script>'));
   });
 
   test('a mensagem de lista vazia usa R.ABAS[id].vazio sem condição de ramos iguais (S3923)', () => {

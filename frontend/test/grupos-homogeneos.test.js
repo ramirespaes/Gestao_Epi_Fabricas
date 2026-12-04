@@ -18,8 +18,9 @@ const P = require('../js/permissoes-efetivas');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const modulo = () => require('../js/grupos-homogeneos'); // eslint-disable-line global-require
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
@@ -182,7 +183,7 @@ describe('inspeção estática: pages/employee-groups.html e menus', () => {
       assert.equal(proibido.test(codigo), false, `employee-groups.html contém ${proibido}`);
     }
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../vendor/read-excel-file-9.3.10.min.js', '../js/importacao-ghe.js', '../js/tipos-material.js', '../js/grupos-homogeneos.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../vendor/read-excel-file-9.3.10.min.js', '../js/importacao-ghe.js', '../js/tipos-material.js', '../js/grupos-homogeneos.js']);
     assert.match(codigo, /EpiSessaoEmpresarial\.montar\(/);
     assert.match(codigo, /EpiPermissoes\.prepararPagina\(\{\s*pagina: 'employeeGroups'/);
     for (const id of ['telaSessao', 'telaSessaoMensagem', 'telaSessaoPortal', 'aviso',
@@ -234,6 +235,8 @@ function montarPagina(responder, { acesso = ACESSO_EDITAR } = {}) {
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON,
   };
+  const moldura = molduraParaScriptIsolado('pages/employee-groups.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const clicar = async (id) => { for (const fn of (el(id).listeners.click || [])) await fn({ preventDefault() {} }); await esperar(); };

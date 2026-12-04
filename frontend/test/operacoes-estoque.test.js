@@ -17,8 +17,9 @@ const P = require('../js/permissoes-efetivas');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const modulo = () => require('../js/operacoes-estoque'); // eslint-disable-line global-require
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
@@ -273,9 +274,11 @@ function montarPagina({ responder, acesso = true } = {}) {
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     setAttribute(k, v) { this.atributos[k] = String(v); }, removeAttribute(k) { delete this.atributos[k]; }, focus() {},
   });
+  const moldura = molduraParaScriptIsolado('pages/operations.html');
   const sandbox = {
     document: { getElementById: el, querySelectorAll: () => [] },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE, location: { search: '' } },
+    EpiMolduraPaginas: moldura,
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE, location: { search: '' } },
     EpiHttp, EpiOperacoesEstoque: modulo(),
     EpiPermissoes: { prepararPagina: async (o) => { sandbox.opcoesPagina = o; return acesso ? { permissoes: SO_VER, podeAlterar: false } : null; }, acao: P.acao, recurso: P.recurso },
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } },
@@ -417,7 +420,7 @@ describe('inspeção estática', () => {
 
   test('página integrada: sessão real, permissões do servidor; sem protótipo, sem planilha externa, sem auditoria', () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/operacoes-estoque.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/operacoes-estoque.js']);
     for (const proibido of [/db-api\.js/, /main\.js/, /xlsx/i, /localStorage/, /sessionStorage/, /document\.cookie/, /showView\(/, /setActiveNav/, /data-page=/, /localhost:3000/, /auditoria/i, /Cobresul/, /doLogin/]) {
       assert.equal(proibido.test(codigo.replace(/onclick="(closeMobileMenu|toggleSidebar)\(\)"/g, '')), false, `contém ${proibido}`);
     }

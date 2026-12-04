@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 /**
  * Etapa A3 (RED) — Gestão de Estoque › Cadastro de Materiais: estado do catálogo junto ao Tipo e sugestão do nome.
  *
@@ -35,7 +37,7 @@ const { GRUPOS_PROTECAO } = require('../../backend/test/integracao/helpers/class
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const F = EpiMateriais.formulario;
 const OUTROS = 'Outros';
 
@@ -152,6 +154,8 @@ function montarPagina(opcoes = {}) {
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() {} },
     showToast() {}, console, setTimeout, Promise, String, Number, Array, Object, JSON, crypto: globalThis.crypto,
   };
+  const moldura = molduraParaScriptIsolado('pages/materials.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const disparar = async (id, ev = 'click') => { for (const fn of (el(id).listeners[ev] || [])) await fn(); await esperar(); };

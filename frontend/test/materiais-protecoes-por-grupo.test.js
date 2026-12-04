@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 /**
  * Etapa A3 — ajuste complementar (RED): Grupo de Proteção filtrado pelo catálogo da empresa no Cadastro de Materiais.
  *
@@ -33,7 +35,7 @@ const { GRUPOS_PROTECAO, CATALOGO_BASE } = require('../../backend/test/integraca
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const OUTROS = 'Outros';
 
 /** O catálogo base da empresa (o mesmo semeado pela 082), com ids 1..26. */
@@ -161,6 +163,8 @@ function montarPagina(opcoes = {}) {
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() {} },
     showToast() {}, console, setTimeout, Promise, String, Number, Array, Object, JSON, crypto: globalThis.crypto,
   };
+  const moldura = molduraParaScriptIsolado('pages/materials.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const disparar = async (id, ev = 'click') => { for (const fn of (el(id).listeners[ev] || [])) await fn(); await esperar(); };

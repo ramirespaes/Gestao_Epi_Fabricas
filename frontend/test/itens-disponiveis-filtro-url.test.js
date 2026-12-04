@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 
 const EpiHttp = require('../js/api-http');
 const Catalogo = require('../js/catalogo-visual');
@@ -158,6 +159,8 @@ function montarPagina(busca, responder = resposta(200, pagina)) {
     janela.location = { search: busca };
   }
 
+  const moldura = molduraParaScriptIsolado('pages/available-items.html');
+  janela.EpiMolduraPaginas = moldura;
   const sandbox = {
     document: {
       getElementById: el,
@@ -170,6 +173,7 @@ function montarPagina(busca, responder = resposta(200, pagina)) {
     },
 
     window: janela,
+    EpiMolduraPaginas: moldura,
 
     URL: {
       createObjectURL: () => 'blob:x',

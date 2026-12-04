@@ -4,7 +4,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { abrirPagina } = require('./helpers/dom-pagina');
+const { abrirPagina, lerComMoldura } = require('./helpers/dom-pagina');
 
 /**
  * Incremento final da página (RED): (1) na TABELA a coluna GHE mostra só o código devolvido pela API (os seletores de
@@ -14,7 +14,7 @@ const { abrirPagina } = require('./helpers/dom-pagina');
  */
 
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const ARQUIVO = 'pages/funcionarios.html';
 const P = require('../js/permissoes-efetivas');

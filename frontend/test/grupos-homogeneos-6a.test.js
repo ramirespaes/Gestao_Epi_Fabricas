@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 const { describe, test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -31,7 +33,7 @@ const EpiHttp = require('../js/api-http');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const modulo = () => require('../js/grupos-homogeneos'); // eslint-disable-line global-require
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
 const erroApi = (status, codigo) => resposta(status, { status: 'error', codigo, message: 'texto técnico do servidor' });
@@ -127,6 +129,8 @@ function montarPagina(responder, { acessoDaPagina = ACESSO_TOTAL, confirmar = tr
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON,
   };
+  const moldura = molduraParaScriptIsolado('pages/employee-groups.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const clicar = async (id) => { for (const fn of (el(id).listeners.click || [])) await fn({ preventDefault() {} }); await esperar(); };

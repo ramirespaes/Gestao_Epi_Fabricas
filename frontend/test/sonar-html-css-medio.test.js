@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { abrirPagina } = require('./helpers/dom-pagina');
 
 /**
  * Lote Medium HTML/CSS do SonarCloud (28/11/2026). Fora do escopo, por proteção: funcionarios.html, materials.html,
@@ -87,9 +88,19 @@ describe('L7 — fundo do menu no celular criado e fechado pelo script comum, se
     test(`${nome}.html: sem overlay na marcação, com topbar e pagina-base.js depois dela`, () => {
       const html = ler(`pages/${nome}.html`);
       assert.equal(html.includes('mobile-overlay'), false);
-      const topbar = html.indexOf('<div class="mobile-topbar">');
       const script = html.indexOf('<script src="../js/pagina-base.js"></script>');
-      assert.ok(topbar > 0 && script > topbar);
+      if (['available-items', 'dashboard', 'delivered-items', 'employee-groups', 'employee-history', 'import-employees', 'operations', 'stock-validity'].includes(nome)) {
+        const moldura = html.indexOf('<script src="../js/moldura-paginas.js"></script>');
+        assert.ok(script > 0 && moldura > script, `${nome}: ordem dos scripts`);
+        const pg = abrirPagina(`pages/${nome}.html`);
+        const topo = pg.consulta('.mobile-topbar')[0];
+        const overlay = pg.consulta('.mobile-overlay')[0];
+        assert.ok(topo && overlay, `${nome}: topbar e overlay reais`);
+        assert.ok(pg.documento.body.children.indexOf(overlay) < pg.documento.body.children.indexOf(topo), `${nome}: overlay antes da topbar`);
+      } else {
+        const topbar = html.indexOf('<div class="mobile-topbar">');
+        assert.ok(topbar > 0 && script > topbar);
+      }
     });
   }
 

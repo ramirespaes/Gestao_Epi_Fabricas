@@ -19,8 +19,9 @@ const readXlsxFile = require('../vendor/read-excel-file-9.3.10.min.js');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
 let chamadas;
@@ -533,7 +534,7 @@ describe('inspeção estática das duas páginas', () => {
       assert.equal(proibido.test(codigo), false, `import-employees.html contém ${proibido}`);
     }
     const scripts = [...imp.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../vendor/read-excel-file-9.3.10.min.js', '../js/funcionarios.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../vendor/read-excel-file-9.3.10.min.js', '../js/funcionarios.js']);
     assert.match(imp, /<input type="file" id="importFileInput" accept="\.xlsx,\.csv"/);
     assert.match(imp, /salve como \.xlsx/i);
     const declaracao = /<span id="textoDeclaracaoLgpd">([^<]*)<\/span>/.exec(imp);
@@ -607,6 +608,8 @@ function montarPagina(arquivoHtml, { acesso = { permissoes: {}, podeAlterar: tru
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON,
   };
+  const moldura = arquivoHtml === 'pages/import-employees.html' ? molduraParaScriptIsolado(arquivoHtml) : null;
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 60; i += 1) await new Promise((r) => setImmediate(r)); };
   const disparar = async (id, ev = 'click', evento) => { for (const fn of (el(id).listeners[ev] || [])) await fn(evento); await esperar(); };

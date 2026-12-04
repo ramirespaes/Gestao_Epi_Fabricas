@@ -4,7 +4,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { abrirPagina } = require('./helpers/dom-pagina');
+const { abrirPagina, lerComMoldura } = require('./helpers/dom-pagina');
 
 const P = require('../js/permissoes-efetivas');
 
@@ -16,7 +16,7 @@ const P = require('../js/permissoes-efetivas');
  */
 
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 
 const NENHUMA = { visualizar: false, criar: false, editar: false, excluir: false };
 const area = (v) => ({ consultar: v, alterar: v });
