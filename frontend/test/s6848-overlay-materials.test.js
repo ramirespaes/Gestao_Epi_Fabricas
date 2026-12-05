@@ -26,7 +26,10 @@ describe('materials.html — overlay do menu como botão nativo', () => {
     assert.equal((html.match(/class="mobile-overlay"/g) || []).length, 1);
     assert.equal(html.split(OVERLAY_BOTAO).length, 2, 'marcação exata do overlay');
     assert.doesNotMatch(html, /closeMobileMenu\(\)/, 'sem manipulador inline: o clique delegado fecha (CSP sem esse hash)');
-    assert.match(html, /<button class="mobile-global-menu" type="button" onclick="toggleSidebar\(\)" aria-label="Abrir menu">/);
+    const gatilho = abrirPagina('pages/materials.html').consulta('.mobile-global-menu')[0];
+    assert.equal(gatilho.type, 'button');
+    assert.equal(gatilho.getAttribute('aria-label'), 'Abrir menu');
+    assert.equal(gatilho.hasAttribute('onclick'), false);
   });
 
   test('as outras cinco páginas mantêm o overlay em <div>, sem alteração', () => {

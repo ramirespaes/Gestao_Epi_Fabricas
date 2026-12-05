@@ -8,6 +8,7 @@ const vm = require('node:vm');
 
 const EpiHttp = require('../js/api-http');
 const Permissoes = require('../js/permissoes-efetivas');
+const { molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 
 /**
  * 12I (decisão de 21/10/2026) — os cartões do Dashboard NÃO ampliam mais e não têm prévia: são compactos, de vidro fosco e inteiramente
@@ -223,8 +224,11 @@ function montarPagina(corpoDaResposta, acesso = ACESSO) {
     matchMedia: () => ({ matches: false }),
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
   };
+  const moldura = molduraParaScriptIsolado('pages/dashboard.html');
+  janelaFalsa.EpiMolduraPaginas = moldura;
   const sandbox = {
     document: documento, window: janelaFalsa, EpiHttp, EpiDashboard: modulo(),
+    EpiMolduraPaginas: moldura,
     EpiPermissoes: { prepararPagina: async () => acesso },
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, Promise, String, Number, Object, JSON, Math,

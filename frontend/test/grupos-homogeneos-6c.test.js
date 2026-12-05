@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 const { describe, test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,7 +34,7 @@ const EpiHttp = require('../js/api-http');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
 const erroApi = (status, codigo, detalhes) => resposta(status, { status: 'error', codigo, message: 'texto técnico do servidor', ...(detalhes ? { detalhes } : {}) });
 const semTags = (s) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -163,6 +165,8 @@ function montarPagina(responder, { acessoDaPagina = ACESSO_TOTAL, confirmar = tr
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON, Uint8Array,
   };
+  const moldura = molduraParaScriptIsolado('pages/employee-groups.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 60; i += 1) await new Promise((r) => setImmediate(r)); };
   const disparar = async (id, evento, alvo) => { for (const fn of (el(id).listeners[evento] || [])) await fn({ target: alvo, preventDefault() {} }); await esperar(); };
@@ -404,7 +408,7 @@ describe('inspeção estática: pages/employee-groups.html', () => {
   test('carrega a biblioteca XLSX já existente e o módulo novo, antes do módulo de GHE; sem CDN novo; módulo na allowlist de publicação', () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     assert.deepEqual(scripts, [
-      '../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js',
+      '../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js',
       '../vendor/read-excel-file-9.3.10.min.js', '../js/importacao-ghe.js', '../js/tipos-material.js', '../js/grupos-homogeneos.js',
     ]);
     assert.ok(fs.existsSync(path.join(RAIZ, 'vendor/read-excel-file-9.3.10.min.js')));

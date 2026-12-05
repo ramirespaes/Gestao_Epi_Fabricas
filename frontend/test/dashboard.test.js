@@ -17,8 +17,9 @@ const P = require('../js/permissoes-efetivas');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const modulo = () => require('../js/dashboard'); // eslint-disable-line global-require
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
@@ -170,7 +171,7 @@ describe('inspeção estática: pages/dashboard.html', () => {
       assert.equal(proibido.test(semMenuMovel), false, `dashboard.html contém ${proibido}`);
     }
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/dashboard.js', '../js/dashboard-graficos.js']); // 12I: os gráficos
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/dashboard.js', '../js/dashboard-graficos.js']); // 12I: os gráficos
     assert.match(codigo, /EpiSessaoEmpresarial\.montar\(/);
     assert.match(codigo, /EpiPermissoes\.prepararPagina\(\{\s*pagina: 'dashboard'/);
     for (const id of ['telaSessao', 'telaSessaoMensagem', 'telaSessaoPortal', 'contaNome', 'contaEmpresa', 'botaoEmpresa', 'menuEmpresa', 'botaoSair', 'botaoTrocarEmpresa', 'aviso', 'dashboardWelcomeUser']) assert.ok(ids.includes(id), id);
@@ -227,9 +228,11 @@ function montarPagina(responder, { acesso = ACESSO, agora = '2026-10-19T01:30:00
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     setAttribute(k, v) { this.atributos[k] = String(v); }, removeAttribute(k) { delete this.atributos[k]; }, focus() { this.focado = true; },
   });
+  const moldura = molduraParaScriptIsolado('pages/dashboard.html');
   const sandbox = {
     document: { getElementById: el, querySelectorAll: () => [] },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
+    EpiMolduraPaginas: moldura,
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
     EpiHttp, EpiDashboard: modulo(),
     EpiPermissoes: { prepararPagina: async () => acesso },
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },

@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 const { describe, test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,7 +20,7 @@ const P = require('../js/permissoes-efetivas');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 function carregarMateriais() {
@@ -368,7 +370,7 @@ describe('inspeção estática: pages/materials.html integrada, com a interface 
     // 12G-7: o catálogo visual desenha o pictograma do material escolhido.
     // 5B-2: o seletor da imagem do material (Biblioteca Padrão) é um módulo próprio, carregado depois do catálogo de tipos.
     // 5C-8a: o envio de imagens novas (binário) é outro módulo próprio, carregado logo depois do da seleção.
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/materiais.js', '../js/estoque-minimos.js', '../js/catalogo-visual.js', '../js/tipos-material.js', '../js/imagens-material.js', '../js/imagens-envio.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/materiais.js', '../js/estoque-minimos.js', '../js/catalogo-visual.js', '../js/tipos-material.js', '../js/imagens-material.js', '../js/imagens-envio.js']);
     assert.match(codigo, /EpiHttp\.configurar\(\{ baseUrl: window\.SAFEWORK_PORTAL_API_BASE_URL \}\)/);
     assert.match(codigo, /EpiSessaoEmpresarial\.montar\(/);
     assert.match(codigo, /EpiPermissoes\.prepararPagina\(\{\s*pagina: 'materials'/);
@@ -416,7 +418,7 @@ describe('inspeção estática: pages/materials.html integrada, com a interface 
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => !h.startsWith('http') && !h.startsWith('../css/') && h !== '../favicon.svg' && h !== 'javascript:void(0)');
     const permitidos = new Set(['available-items.html', 'stock-validity.html', 'operations.html', 'dashboard.html', 'reports.html', 'delivered-items.html', 'employee-groups.html', 'epi-ficha.html', 'funcionarios.html', 'employee-history.html', 'import-employees.html', 'request.html', 'supervisor-approval.html', 'stock-requests.html', 'grupos-acesso.html', 'grupo-permissoes.html', 'grupo-usuarios.html', 'autorizacoes-individuais.html', 'new-user.html', 'user-admin.html', 'gestao-usuarios.html', 'config.html', '../portal/index.html', '../portal/inicio.html']);
     for (const h of hrefs) assert.ok(permitidos.has(h), `materials.html aponta para ${h}`);
-    assert.match(html, /onclick="toggleSidebar\(\)"/);
+    assert.doesNotMatch(html, /onclick="toggleSidebar\(\)"/);
     // S6848: o overlay é um botão nativo, fechado pelo clique delegado de pagina-base.js (s6848-overlay-materials.test.js).
     assert.match(html, /<button type="button" class="mobile-overlay" aria-label="Fechar menu" tabindex="-1" aria-hidden="true"><\/button>/);
     assert.doesNotMatch(html, /onclick="closeMobileMenu\(\)"/);
@@ -537,6 +539,8 @@ function montarPagina({ permissoes = { recursos: { materials: { visualizar: true
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },
     showToast: (m, t) => toasts.push([m, t]), toasts, console, setTimeout, Promise, String, Number, Array, Object, JSON, crypto: globalThis.crypto,
   };
+  const moldura = molduraParaScriptIsolado('pages/materials.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   // Como no navegador, escolher grupo, proteção e tipo dispara o `change` de cada um, em cascata

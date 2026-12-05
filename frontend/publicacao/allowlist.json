@@ -55,6 +55,7 @@
     "js/itens-disponiveis.js",
     "js/lgpd.js",
     "js/materiais.js",
+    "js/moldura-paginas.js",
     "js/operacoes-estoque.js",
     "js/pagina-base.js",
     "js/pedido-epi.js",

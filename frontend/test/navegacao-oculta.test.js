@@ -4,7 +4,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { abrirPagina, ler } = require('./helpers/dom-pagina');
+const { abrirPagina, lerComMoldura: ler } = require('./helpers/dom-pagina');
 
 /**
  * Ocultação temporária da navegação (05/10/2026): os módulos fora do foco

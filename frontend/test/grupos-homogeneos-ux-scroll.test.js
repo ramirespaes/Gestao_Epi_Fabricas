@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 /**
  * Gestão de GHE: Editar GHE mantém a rolagem para o formulário.
  * EPIs abre o mesmo painel logo abaixo do grupo selecionado, sem rolagem.
@@ -16,7 +18,7 @@ const EpiHttp = require('../js/api-http');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
 const erroApi = (status, codigo) => resposta(status, { status: 'error', codigo, message: 'texto técnico do servidor' });
 const semTags = (s) => String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -129,6 +131,8 @@ function montarPagina(responder, { acessoDaPagina = ACESSO_TOTAL, comScroll = tr
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON, Uint8Array,
   };
+  const moldura = molduraParaScriptIsolado('pages/employee-groups.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const evento = (acao, id) => ({ getAttribute: (n) => ({ 'data-acao': acao, 'data-id': String(id) })[n] ?? null, closest() { return this; } });
@@ -395,6 +399,8 @@ async function montarEstrutura() {
     EpiSessaoEmpresarial: { montar: async (o) => { opcoesSessao = o; return CONTEXTO; }, sessaoEncerrada() { opcoesSessao.aoEncerrar(); } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON, Uint8Array,
   };
+  const moldura = molduraParaScriptIsolado('pages/employee-groups.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   await esperar();

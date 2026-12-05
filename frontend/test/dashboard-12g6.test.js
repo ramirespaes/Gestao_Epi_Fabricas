@@ -19,6 +19,7 @@ const EpiHttp = require('../js/api-http');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
 const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const modulo = () => require('../js/dashboard'); // eslint-disable-line global-require
@@ -98,9 +99,11 @@ describe('página (DOM simulado)', () => {
       addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
       setAttribute(k, v) { this.atributos[k] = String(v); }, removeAttribute(k) { delete this.atributos[k]; }, focus() {},
     });
+    const moldura = molduraParaScriptIsolado('pages/dashboard.html');
     const sandbox = {
       document: { getElementById: el, querySelectorAll: () => [] },
-      window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
+      window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
+      EpiMolduraPaginas: moldura,
       EpiHttp,
       EpiDashboard: modulo(),
       EpiPermissoes: { prepararPagina: async () => ({ permissoes: { recursos: { dashboard: { visualizar: true } }, acoes: {}, administracao: {} }, podeAlterar: false }) },
