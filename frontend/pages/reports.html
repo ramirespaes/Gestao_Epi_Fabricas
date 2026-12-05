@@ -56,9 +56,7 @@
   </div>
 </div>
 
-<div id="molduraTopo"></div>
   <div class="layout">
-    <aside class="sidebar" id="molduraLateral"></aside>
 
     <main class="content" style="display:none">
 <section id="reportsView" class="view active">
@@ -816,7 +814,7 @@
   // Sessão empresarial do Portal e permissões efetivas nesta empresa. Cada aba só aparece com a autoridade da própria
   // fonte (Estoque: materials.visualizar; as de entregas: epiFicha.visualizar); o servidor confere de novo.
   EpiSessaoEmpresarial.montar({
-    elementos: { tela: $('telaSessao'), mensagem: $('telaSessaoMensagem'), linkPortal: $('telaSessaoPortal') },
+    elementos: EpiMolduraPaginas.elementosSessao(),
     aoEncerrar: encerrarTela,
   }).then(function (contexto) {
     if (!contexto) return undefined;

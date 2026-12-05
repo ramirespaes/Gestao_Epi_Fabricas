@@ -87,9 +87,7 @@
   </div>
 </div>
 
-<div id="molduraTopo"></div>
   <div class="layout">
-    <aside class="sidebar" id="molduraLateral"></aside>
 
     <main class="content" style="display:none">
 <section id="operationsView" class="view active operacoes">
@@ -314,27 +312,11 @@
 
   // Sessão empresarial do Portal e permissões efetivas nesta empresa. Sem
   // sessão ou sem acesso, nada é carregado; o servidor confere de novo.
-  EpiSessaoEmpresarial.montar({
-    elementos: {
-      tela: $('telaSessao'),
-      mensagem: $('telaSessaoMensagem'),
-      linkPortal: $('telaSessaoPortal'),
-    },
+  EpiMolduraPaginas.iniciarSessao({
+    pagina: 'operations',
+    aviso: function (mensagem) { mostrarAviso(mensagem, 'erro'); },
     aoEncerrar: encerrarTela,
-  }).then(function (contexto) {
-    if (!contexto) return undefined;
-    EpiMolduraPaginas.manterBloqueio();
-    return EpiPermissoes.prepararPagina({
-      pagina: 'operations',
-      contexto: contexto,
-      links: document.querySelectorAll('.nav a[data-pagina]'),
-      aviso: function (mensagem) { mostrarAviso(mensagem, 'erro'); EpiMolduraPaginas.manterBloqueio(mensagem); },
-    }).then(function (acesso) {
-      if (!acesso) return undefined;
-      if (!EpiMolduraPaginas.liberarConteudo()) return undefined;
-      liberada = true;
-      return carregar();
-    });
+    aoLiberar: function () { liberada = true; return carregar(); },
   });
 })();
 </script>

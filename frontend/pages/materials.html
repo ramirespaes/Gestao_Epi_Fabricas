@@ -192,9 +192,7 @@
 </div>
 
 <button type="button" class="mobile-overlay" aria-label="Fechar menu" tabindex="-1" aria-hidden="true"></button>
-<div id="molduraTopo"></div>
   <div class="layout">
-    <aside class="sidebar" id="molduraLateral"></aside>
 
     <main class="content" style="display:none">
 <section id="materialsView" class="view active">
@@ -2027,11 +2025,7 @@
   // js/sessao-empresarial.js. Sem sessão, a pessoa é levada ao Portal;
   // nenhum dado é carregado antes da confirmação.
   EpiSessaoEmpresarial.montar({
-    elementos: {
-      tela: $('telaSessao'),
-      mensagem: $('telaSessaoMensagem'),
-      linkPortal: $('telaSessaoPortal'),
-    },
+    elementos: EpiMolduraPaginas.elementosSessao(),
     aoEncerrar: encerrarTela,
   }).then(function (contexto) {
     if (!contexto) return undefined;

@@ -51,9 +51,7 @@
   </div>
 </div>
 
-<div id="molduraTopo"></div>
   <div class="layout">
-    <aside class="sidebar" id="molduraLateral"></aside>
 
     <main class="content" style="display:none">
 <section id="importEmployeesView" class="view active">
@@ -405,11 +403,7 @@
   // Sessão empresarial real (C0) e permissões efetivas (C1): importar exige
   // employeeHistory.criar. Nada é lido nem enviado antes.
   EpiSessaoEmpresarial.montar({
-    elementos: {
-      tela: $('telaSessao'),
-      mensagem: $('telaSessaoMensagem'),
-      linkPortal: $('telaSessaoPortal'),
-    },
+    elementos: EpiMolduraPaginas.elementosSessao(),
     aoEncerrar: encerrarTela,
   }).then(function (contexto) {
     if (!contexto) return undefined;

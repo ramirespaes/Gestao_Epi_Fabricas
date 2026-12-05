@@ -975,15 +975,16 @@ function lerComMoldura(rel) {
   };
   const marca = pg.documento.querySelector('.sidebar .brand');
   const menu = `<nav class="nav">\n${nav.children.map((item) => `        ${serializar(item)}`).join('\n')}\n      </nav>`;
-  return html.replace('<aside class="sidebar" id="molduraLateral"></aside>',
-    `<aside class="sidebar">\n      ${serializar(marca)}\n\n      ${menu}\n    </aside>`);
+  return html.replace('<div class="layout">\n',
+    `<div class="layout">\n    <aside class="sidebar">\n      ${serializar(marca)}\n\n      ${menu}\n    </aside>\n`);
 }
 
 // Alguns contratos de lógica executam somente a IIFE embutida da página em
 // um DOM mínimo. Carrega os scripts externos reais, na ordem do HTML, em uma
 // cópia da própria página sem essa IIFE; o contrato isolado recebe o módulo
 // real. A proteção da sessão no DOM completo é verificada separadamente.
-function molduraParaScriptIsolado(rel) {
+// `simulados` substitui, na janela do módulo, a sessão e as permissões pelas do contrato isolado.
+function molduraParaScriptIsolado(rel, simulados = {}) {
   const html = ler(rel);
   const inicio = html.lastIndexOf('<script>');
   const fim = html.lastIndexOf('</script>');
@@ -991,6 +992,7 @@ function molduraParaScriptIsolado(rel) {
   const semIife = `${html.slice(0, inicio)}<script></script>${html.slice(fim + '</script>'.length)}`;
   const pg = abrirPagina(rel, { html: semIife });
   assert.ok(pg.janela.EpiMolduraPaginas, `${rel}: módulo compartilhado não carregou`);
+  Object.assign(pg.janela, simulados);
   return pg.janela.EpiMolduraPaginas;
 }
 

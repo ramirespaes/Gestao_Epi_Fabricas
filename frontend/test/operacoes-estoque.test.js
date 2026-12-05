@@ -274,14 +274,15 @@ function montarPagina({ responder, acesso = true } = {}) {
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     setAttribute(k, v) { this.atributos[k] = String(v); }, removeAttribute(k) { delete this.atributos[k]; }, focus() {},
   });
-  const moldura = molduraParaScriptIsolado('pages/operations.html');
+  const EpiPermissoes = { prepararPagina: async (o) => { sandbox.opcoesPagina = o; return acesso ? { permissoes: SO_VER, podeAlterar: false } : null; }, acao: P.acao, recurso: P.recurso };
+  const EpiSessaoEmpresarial = { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } };
+  const moldura = molduraParaScriptIsolado('pages/operations.html', { EpiPermissoes, EpiSessaoEmpresarial });
   const sandbox = {
     document: { getElementById: el, querySelectorAll: () => [] },
     EpiMolduraPaginas: moldura,
     window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE, location: { search: '' } },
     EpiHttp, EpiOperacoesEstoque: modulo(),
-    EpiPermissoes: { prepararPagina: async (o) => { sandbox.opcoesPagina = o; return acesso ? { permissoes: SO_VER, podeAlterar: false } : null; }, acao: P.acao, recurso: P.recurso },
-    EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } },
+    EpiPermissoes, EpiSessaoEmpresarial,
     console, Promise, String, Number, Array, Object, JSON,
   };
   vm.runInNewContext(script, sandbox);
@@ -425,8 +426,10 @@ describe('inspeção estática', () => {
       assert.equal(proibido.test(codigo.replace(/onclick="(closeMobileMenu|toggleSidebar)\(\)"/g, '')), false, `contém ${proibido}`);
     }
     assert.equal(/auditoria/i.test(semComentarios(ler('js/operacoes-estoque.js'))), false);
-    assert.match(codigo, /EpiSessaoEmpresarial\.montar\(/);
-    assert.match(codigo, /EpiPermissoes\.prepararPagina\(\{\s*pagina: 'operations'/);
+    assert.match(codigo, /EpiMolduraPaginas\.iniciarSessao\(\{\s*pagina: 'operations'/);
+    const moldura = semComentarios(ler('js/moldura-paginas.js'));
+    assert.match(moldura, /EpiSessaoEmpresarial\.montar\(/);
+    assert.match(moldura, /EpiPermissoes\.prepararPagina\(\{\s*pagina: opcoes\.pagina/);
     for (const id of ['identidade', 'botaoSair', 'botaoTrocarEmpresa']) assert.equal(html.includes(`id="${id}"`), false, id);
   });
 

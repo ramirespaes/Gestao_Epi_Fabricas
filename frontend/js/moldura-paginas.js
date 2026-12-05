@@ -106,20 +106,19 @@
 
   function montar(pagina) {
     var doc = global.document;
-    var pontoTopo = doc.getElementById('molduraTopo');
-    var lateral = doc.getElementById('molduraLateral');
-    if (!pontoTopo || !lateral || !global.EpiPaginaBase || !ITENS.some(function (item) { return item[0] === 'link' && item[1] === pagina; })) return false;
+    var layout = doc.querySelector('.layout');
+    var conteudo = layout && layout.querySelector('.content');
+    if (!conteudo || doc.querySelector('.sidebar') || !global.EpiPaginaBase || !ITENS.some(function (item) { return item[0] === 'link' && item[1] === pagina; })) return false;
     try {
       // Construir antes de inserir mantém o bloqueio estático se houver falha.
       var topo = montarTopo(doc, pagina);
       var botao = montarBotao(doc);
-      var marca = montarMarca(doc);
-      var nav = montarMenu(doc, pagina);
-      lateral.appendChild(marca);
-      lateral.appendChild(nav);
-      pontoTopo.parentNode.insertBefore(topo, pontoTopo);
-      pontoTopo.parentNode.insertBefore(botao, pontoTopo);
-      pontoTopo.remove();
+      var lateral = elemento(doc, 'aside', 'sidebar');
+      lateral.appendChild(montarMarca(doc));
+      lateral.appendChild(montarMenu(doc, pagina));
+      layout.insertBefore(lateral, layout.firstChild);
+      layout.parentNode.insertBefore(topo, layout);
+      layout.parentNode.insertBefore(botao, layout);
       return true;
     } catch (_) {
       return false;
@@ -148,5 +147,41 @@
     return true;
   }
 
-  global.EpiMolduraPaginas = { montar: montar, manterBloqueio: manterBloqueio, liberarConteudo: liberarConteudo };
+  // `conteudo` faz a volta pelo histórico ocultar o main.content até a sessão e o RBAC serem revalidados.
+  function elementosSessao(extras) {
+    var doc = global.document;
+    var elementos = {
+      tela: doc.getElementById('telaSessao'),
+      mensagem: doc.getElementById('telaSessaoMensagem'),
+      linkPortal: doc.getElementById('telaSessaoPortal'),
+      conteudo: doc.querySelector('.content'),
+    };
+    Object.keys(extras || {}).forEach(function (chave) { elementos[chave] = extras[chave]; });
+    return elementos;
+  }
+
+  // Ordem: sessão; bloqueio; permissões (o aviso mantém o bloqueio); liberação da tela; só então a carga da página.
+  function iniciarSessao(opcoes) {
+    var doc = global.document;
+    return global.EpiSessaoEmpresarial.montar({
+      elementos: elementosSessao(),
+      aoEncerrar: opcoes.aoEncerrar,
+    }).then(function (contexto) {
+      if (!contexto) return undefined;
+      manterBloqueio();
+      return global.EpiPermissoes.prepararPagina({
+        pagina: opcoes.pagina,
+        contexto: contexto,
+        links: doc.querySelectorAll('.nav a[data-pagina]'),
+        aviso: function (mensagem) { opcoes.aviso(mensagem); manterBloqueio(mensagem); },
+      }).then(function (acesso) {
+        if (!acesso || !liberarConteudo()) return undefined;
+        return opcoes.aoLiberar();
+      });
+    });
+  }
+
+  global.EpiMolduraPaginas = {
+    montar: montar, manterBloqueio: manterBloqueio, liberarConteudo: liberarConteudo, elementosSessao: elementosSessao, iniciarSessao: iniciarSessao,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -308,7 +308,7 @@ describe('EPIs Entregues — inspeção estática', () => {
       assert.equal(proibido.test(codigo), false, `contém ${proibido}`);
     }
     assert.match(html, /<a class="active" role="link" tabindex="0" aria-current="page" data-pagina="deliveredItems" style="display:none"><div class="nav-icon green">inventory<\/div>EPIs Entregues<\/a>/);
-    assert.match(semComentarios(html), /EpiPermissoes\.prepararPagina\(\{\s*pagina: 'deliveredItems'/);
+    assert.match(semComentarios(html), /EpiMolduraPaginas\.iniciarSessao\(\{\s*pagina: 'deliveredItems'/);
   });
 
   test('referência visual preservada: título, cartão de consulta e as 11 colunas', () => {

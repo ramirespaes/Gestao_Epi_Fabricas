@@ -99,6 +99,26 @@ describe('moldura compartilhada — grupo A', () => {
     });
   }
 
+  test('montagem: topo e botão antes do .layout, lateral como primeiro elemento dele; sem .layout ou com lateral prévia, falha fechada', async () => {
+    const pg = abrirPagina('pages/operations.html');
+    const layout = pg.consulta('.layout')[0];
+    const irmaos = layout.parentNode.childNodes.filter((n) => n.nodeType === 1);
+    const i = irmaos.indexOf(layout);
+    assert.deepEqual([irmaos[i - 2].className, irmaos[i - 1].className], ['mobile-topbar', 'mobile-global-menu']);
+    assert.equal(layout.childNodes.filter((n) => n.nodeType === 1)[0].className, 'sidebar');
+    assert.equal(pg.consulta('.sidebar').length, 1);
+
+    const original = abrirPagina('pages/operations.html').html;
+    for (const html of [original.replace('<div class="layout">', '<div class="outro">'),
+      original.replace('<div class="layout">', '<div class="layout"><aside class="sidebar"></aside>')]) {
+      const falha = abrirPagina('pages/operations.html', { html });
+      await falha.esperar();
+      assert.equal(falha.chamadas.length, 0, 'sem montagem, nenhuma requisição');
+      assert.equal(falha.visivel('telaSessao'), true);
+      assert.equal(falha.consulta('.mobile-topbar').length, 0);
+    }
+  });
+
   test('botão móvel mantém tipo, nome acessível e alterna o menu pelo módulo de base', async () => {
     const pg = abrirPagina('pages/operations.html');
     const botao = pg.consulta('.mobile-global-menu')[0];
@@ -197,6 +217,88 @@ describe('moldura compartilhada — grupo B', () => {
       assert.equal(pg.documento.body.classList.contains('mobile-menu-open'), true);
       await botao.click();
       assert.equal(pg.documento.body.classList.contains('mobile-menu-open'), false);
+    });
+  }
+});
+
+// Volta pelo histórico (BFCache): o conteúdo some durante a revalidação e só reaparece com sessão e RBAC confirmados.
+describe('moldura compartilhada — retorno pelo histórico', () => {
+  const P = require('../js/permissoes-efetivas');
+  const PAGINA = {
+    'dashboard.html': 'dashboard', 'operations.html': 'operations', 'reports.html': 'reports',
+    'employee-history.html': 'employeeHistory', 'available-items.html': 'availableItems',
+    'delivered-items.html': 'deliveredItems', 'stock-validity.html': 'stockValidity',
+    'employee-groups.html': 'employeeGroups', 'import-employees.html': 'importEmployees', 'materials.html': 'materials',
+  };
+  const CTX = { status: 'ok', usuario: { id: 7, nome: 'Pessoa', perfil: 'ADMINISTRADOR' }, empresa: { id: 3, nome: 'Empresa' }, preferencias: { tema: 'claro', modoVisual: 'padrao' } };
+  const area = () => ({ consultar: false, alterar: false });
+  const permissoes = (pagina, extra = {}) => {
+    const recursos = {};
+    const acoes = {};
+    for (const r of P.PAGINAS[pagina].abrir) {
+      if (r.acao) { acoes[r.acao] = true; continue; }
+      recursos[r.recurso] = recursos[r.recurso] || { visualizar: false, criar: false, editar: false, excluir: false };
+      recursos[r.recurso][r.operacao] = true;
+    }
+    return { status: 'ok', empresaId: 3, usuarioId: 7, perfil: 'ADMINISTRADOR', recursos: { ...recursos, ...extra }, acoes,
+      administracao: { gruposAcesso: area(), permissoesGrupo: area(), vinculosGrupo: area(), usuarios: area(), vinculosSst: area(),
+        autorizacoesIndividuais: { consultar: false, concederDireta: false, delegar: false } } };
+  };
+  // Cada rota de autenticação responde da fila; vazia, devolve a resposta padrão.
+  function abrirLiberada(arquivo) {
+    const filas = { me: [], perm: [] };
+    const pagina = PAGINA[arquivo];
+    const pg = abrirPagina(`pages/${arquivo}`, { rotas: {
+      'GET /auth/me': () => (filas.me.length ? filas.me.shift() : { status: 200, corpo: CTX }),
+      'GET /auth/global/me': { status: 200, corpo: { status: 'ok', empresas: [{ id: 3 }] } },
+      'GET /auth/permissoes': () => (filas.perm.length ? filas.perm.shift() : { status: 200, corpo: permissoes(pagina) }),
+    } });
+    const conteudo = () => pg.visivelNo(pg.consulta('.content')[0]);
+    const pendente = (fila) => { let r; filas[fila].push(new Promise((x) => { r = x; })); return (v) => r(v); };
+    return { pg, pagina, conteudo, pendente };
+  }
+
+  for (const arquivo of Object.keys(PAGINA)) {
+    test(`${arquivo}: conteúdo oculto durante a revalidação; só volta com sessão e permissões confirmadas`, async () => {
+      const { pg, pagina, conteudo, pendente } = abrirLiberada(arquivo);
+      await pg.esperar();
+      assert.equal(conteudo(), true, 'página liberada antes da volta');
+
+      const sessao = pendente('me');
+      const perm = pendente('perm');
+      const volta = pg.eventoDaJanela('pageshow', { persisted: true });
+      await pg.esperar();
+      assert.equal(conteudo(), false, 'sessão pendente: conteúdo oculto');
+      assert.equal(pg.visivel('telaSessao'), true);
+
+      sessao({ status: 200, corpo: CTX });
+      await pg.esperar();
+      assert.equal(conteudo(), false, 'sessão confirmada, RBAC pendente: conteúdo ainda oculto');
+
+      perm({ status: 200, corpo: permissoes(pagina) });
+      await volta;
+      await pg.esperar();
+      assert.equal(conteudo(), true, 'sessão e RBAC confirmados: conteúdo volta');
+      assert.equal(pg.visivel('telaSessao'), false);
+    });
+
+    test(`${arquivo}: falha da sessão ou RBAC alterado na volta não reexibem o conteúdo`, async () => {
+      const falha = abrirLiberada(arquivo);
+      await falha.pg.esperar();
+      falha.pendente('me')({ status: 500, corpo: { status: 'error' } });
+      await falha.pg.eventoDaJanela('pageshow', { persisted: true });
+      await falha.pg.esperar();
+      assert.equal(falha.conteudo(), false, 'falha de sessão: conteúdo oculto');
+      assert.equal(falha.pg.visivel('telaSessao'), true);
+
+      const alterado = abrirLiberada(arquivo);
+      await alterado.pg.esperar();
+      const navegacoesAntes = alterado.pg.navegacoes.length;
+      alterado.pendente('perm')({ status: 200, corpo: permissoes(alterado.pagina, { config: { visualizar: true, criar: false, editar: false, excluir: false } }) });
+      await alterado.pg.eventoDaJanela('pageshow', { persisted: true });
+      await alterado.pg.esperar();
+      assert.equal(alterado.conteudo(), false, 'RBAC alterado: conteúdo não reaparece');
+      assert.equal(alterado.pg.navegacoes.length, navegacoesAntes + 1, 'página recarrega para refazer sessão e permissões');
     });
   }
 });

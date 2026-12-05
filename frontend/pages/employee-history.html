@@ -55,9 +55,7 @@
   </div>
 </div>
 
-<div id="molduraTopo"></div>
   <div class="layout">
-    <aside class="sidebar" id="molduraLateral"></aside>
 
     <main class="content" style="display:none">
 <section id="employeeHistoryView" class="view active">
@@ -299,11 +297,7 @@
   // exige employeeHistory.visualizar. Nada é consultado antes, e a tela só
   // passa a reagir à busca depois do acesso confirmado.
   EpiSessaoEmpresarial.montar({
-    elementos: {
-      tela: $('telaSessao'),
-      mensagem: $('telaSessaoMensagem'),
-      linkPortal: $('telaSessaoPortal'),
-    },
+    elementos: EpiMolduraPaginas.elementosSessao(),
     aoEncerrar: function () { if (tela) tela.encerrar(); },
   }).then(function (contexto) {
     if (!contexto) return undefined;

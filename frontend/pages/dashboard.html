@@ -68,9 +68,7 @@
   </div>
 </div>
 
-<div id="molduraTopo"></div>
   <div class="layout">
-    <aside class="sidebar" id="molduraLateral"></aside>
 
     <main class="content" style="display:none">
 <section id="dashboardView" class="view active">
@@ -555,15 +553,12 @@
   // Sessão empresarial real (C0), permissões efetivas (C1) e revalidação ao
   // restaurar pelo histórico (módulo comum). Nada é consultado antes.
   EpiSessaoEmpresarial.montar({
-    elementos: {
-      tela: $('telaSessao'),
-      mensagem: $('telaSessaoMensagem'),
-      linkPortal: $('telaSessaoPortal'),
+    elementos: EpiMolduraPaginas.elementosSessao({
       usuario: $('contaNome'),
       empresa: $('contaEmpresa'),
       botaoSair: $('botaoSair'),
       botaoTrocar: $('botaoTrocarEmpresa'),
-    },
+    }),
     aoEncerrar: encerrarTela,
     aoFalharSaida: function (mensagem) { mostrarAviso(mensagem, 'erro'); },
   }).then(function (contexto) {
