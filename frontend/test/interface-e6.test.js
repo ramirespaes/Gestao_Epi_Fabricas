@@ -13,8 +13,9 @@ const path = require('node:path');
  * do módulo de sessão em sessao-empresarial.test.js.
  */
 
+const { lerComMoldura } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const PAGINAS = fs.readdirSync(path.join(RAIZ, 'pages')).filter((f) => f.endsWith('.html')).sort();
 const INTERNAS = ['materials', 'available-items', 'employee-groups', 'employee-history', 'import-employees'];

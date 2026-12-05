@@ -23,8 +23,9 @@ const Catalogo = require('../js/catalogo-visual');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const modulo = () => require('../js/itens-disponiveis'); // eslint-disable-line global-require
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
@@ -302,7 +303,7 @@ describe('inspeção estática: pages/available-items.html integrada, interface 
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     // 12D-3: a situação vem do servidor, então a regra local de js/materiais.js não é mais carregada aqui.
     // 12G-7: o catálogo visual vem antes do módulo que desenha a linha.
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/catalogo-visual.js', '../js/itens-disponiveis.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/catalogo-visual.js', '../js/itens-disponiveis.js']);
     assert.match(codigo, /EpiSessaoEmpresarial\.montar\(/);
     assert.match(codigo, /EpiPermissoes\.prepararPagina\(\{\s*pagina: 'availableItems'/);
     for (const id of ['telaSessao', 'telaSessaoMensagem', 'telaSessaoPortal', 'aviso']) assert.ok(ids.includes(id), id);
@@ -377,13 +378,15 @@ function montarPagina(responder, { acesso = { permissoes: PERMISSOES_OK, podeAlt
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
   });
   const downloads = [];
+  const moldura = molduraParaScriptIsolado('pages/available-items.html');
   const sandbox = {
     document: {
       getElementById: el, querySelectorAll: () => [],
       createElement: () => ({ click() { downloads.push({ nome: this.download, href: this.href }); }, remove() {} }),
       body: { appendChild() {} },
     },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
+    EpiMolduraPaginas: moldura,
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
     URL: { createObjectURL: (b) => { downloads.push({ blob: b }); return 'blob:x'; }, revokeObjectURL() {} },
     Blob: class { constructor(partes, opcoes) { this.partes = partes; this.tipo = opcoes && opcoes.type; } },
     EpiHttp, EpiItensDisponiveis: modulo(), EpiCatalogoVisual: Catalogo,

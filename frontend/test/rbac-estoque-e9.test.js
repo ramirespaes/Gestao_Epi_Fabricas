@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const EpiHttp = require('../js/api-http');
 const P = require('../js/permissoes-efetivas');
 const G = require('../js/grupo-permissoes');
+const { molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const { ESCOPO_PROVISIONAMENTO_MASTER, RECURSOS_CONHECIDOS } = require('../../backend/src/rbac/recursos');
 
 /**
@@ -103,11 +104,15 @@ function abrirPagina(arquivo, globais, permissoes) {
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     setAttribute(k, v) { this.atributos[k] = String(v); }, removeAttribute(k) { delete this.atributos[k]; }, focus() {},
   });
+  const EpiSessaoEmpresarial = { montar: async () => CONTEXTO, sessaoEncerrada() {} };
+  const moldura = ['pages/operations.html', 'pages/stock-validity.html'].includes(arquivo)
+    ? molduraParaScriptIsolado(arquivo, { EpiPermissoes: P, EpiSessaoEmpresarial }) : null;
   const sandbox = {
     document: { getElementById: el, querySelectorAll: () => [] },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE, location: { search: '' } },
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE, location: { search: '' } },
+    EpiMolduraPaginas: moldura,
     EpiHttp, EpiPermissoes: P,
-    EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() {} },
+    EpiSessaoEmpresarial,
     showToast() {}, console, Promise, String, Number, Array, Object, JSON, crypto: globalThis.crypto,
     ...globais,
   };
@@ -174,9 +179,11 @@ function abrirDashboard(indicadores) {
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     setAttribute(k, v) { this.atributos[k] = String(v); }, removeAttribute(k) { delete this.atributos[k]; }, focus() {},
   });
+  const moldura = molduraParaScriptIsolado('pages/dashboard.html');
   const sandbox = {
     document: { getElementById: el, querySelectorAll: () => [] },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
+    EpiMolduraPaginas: moldura,
     EpiHttp, EpiDashboard: require('../js/dashboard'), // eslint-disable-line global-require
     EpiPermissoes: { prepararPagina: async () => ({ permissoes: {}, podeAlterar: false }) },
     EpiSessaoEmpresarial: { montar: async () => ({ ...CONTEXTO, usuario: { ...CONTEXTO.usuario, email: 'p@exemplo-cliente.com.br' } }), sessaoEncerrada() {} },

@@ -18,8 +18,9 @@ const Catalogo = require('../js/catalogo-visual');
  */
 
 const BASE = 'http://localhost:3000/api';
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const modulo = () => require('../js/validade-estoque'); // eslint-disable-line global-require
 const materiais = () => require('../js/materiais'); // eslint-disable-line global-require
@@ -200,6 +201,8 @@ function montarPagina({ busca = '', permissoes = PODE_TUDO, responder } = {}) {
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },
     showToast() {}, console, Promise, String, Number, Array, Object, JSON, crypto: globalThis.crypto,
   };
+  const moldura = molduraParaScriptIsolado('pages/stock-validity.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const disparar = async (id, ev = 'click', evento = {}) => { for (const fn of (el(id).listeners[ev] || [])) await fn(evento); await esperar(); };
@@ -302,7 +305,7 @@ describe('inspeção estática', () => {
   test('página integrada: sessão real, permissões do servidor, sem protótipo, sem biblioteca externa de planilha', () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     // 12G-7: o catálogo visual vem antes do módulo que desenha a linha.
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/materiais.js', '../js/catalogo-visual.js', '../js/validade-estoque.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/materiais.js', '../js/catalogo-visual.js', '../js/validade-estoque.js']);
     for (const proibido of [/db-api\.js/, /main\.js/, /xlsx/, /localStorage/, /sessionStorage/, /document\.cookie/, /showView\(/, /setActiveNav/, /data-page=/, /localhost:3000/, /Fulano de Tal/]) {
       assert.equal(proibido.test(codigo.replace(/onclick="(closeMobileMenu|toggleSidebar)\(\)"/g, '')), false, `contém ${proibido}`);
     }

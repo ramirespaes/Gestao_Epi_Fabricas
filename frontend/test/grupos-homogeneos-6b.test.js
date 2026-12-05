@@ -1,5 +1,7 @@
 'use strict';
 
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+
 const { describe, test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -33,7 +35,7 @@ const EpiHttp = require('../js/api-http');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const modulo = () => require('../js/grupos-homogeneos'); // eslint-disable-line global-require
 // Função do módulo que ainda não existe no RED: ao ser chamada falha com asserção clara (nunca TypeError).
 const exigir = (objeto, rotulo) => new Proxy(objeto, { get: (alvo, nome) => (nome in alvo ? alvo[nome] : () => assert.fail(`ainda não implementado: ${rotulo}.${String(nome)}`)) });
@@ -152,6 +154,8 @@ function montarPagina(responder, { acessoDaPagina = ACESSO_TOTAL, confirmar = tr
     EpiSessaoEmpresarial: { montar: async () => CONTEXTO, sessaoEncerrada() { sandbox.encerrada = true; } },
     console, setTimeout, Promise, String, Number, Array, Object, JSON,
   };
+  const moldura = molduraParaScriptIsolado('pages/employee-groups.html');
+  sandbox.EpiMolduraPaginas = sandbox.window.EpiMolduraPaginas = moldura;
   vm.runInNewContext(script, sandbox);
   const esperar = async () => { for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r)); };
   const disparar = async (id, evento, alvo) => { for (const fn of (el(id).listeners[evento] || [])) await fn({ target: alvo, preventDefault() {} }); await esperar(); };
@@ -303,7 +307,7 @@ describe('inspeção estática: pages/employee-groups.html', () => {
 
   test('os scripts são os do 6C (biblioteca XLSX local e módulo de importação antes do módulo de GHE) e não há armazenamento local', () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../vendor/read-excel-file-9.3.10.min.js', '../js/importacao-ghe.js', '../js/tipos-material.js', '../js/grupos-homogeneos.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../vendor/read-excel-file-9.3.10.min.js', '../js/importacao-ghe.js', '../js/tipos-material.js', '../js/grupos-homogeneos.js']);
     assert.equal(/localStorage|sessionStorage/.test(html.replace(/<!--[\s\S]*?-->/g, '')), false);
   });
 });

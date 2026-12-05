@@ -4,7 +4,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { abrirPagina, ler, semComentarios, semComentariosHtml, scriptsDe } = require('./helpers/dom-pagina');
+const { abrirPagina, lerComMoldura: ler, semComentarios, semComentariosHtml, scriptsDe } = require('./helpers/dom-pagina');
 
 /**
  * Gestão de Usuários — tela + listagem real (primeira subetapa visível da

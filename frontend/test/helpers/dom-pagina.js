@@ -952,6 +952,50 @@ function abrirPagina(arquivoHtml, opcoes = {}) {
   };
 }
 
+// Contratos legados que inspecionam o HTML do menu passam a inspecionar a
+// marcação efetivamente montada nas cinco páginas que usam a moldura comum.
+// A serialização mantém apenas a formatação histórica; atributos e filhos
+// vêm do DOM real executado pelo mesmo harness dos testes de navegação.
+const PAGINAS_MOLDURA = new Set([
+  'pages/dashboard.html', 'pages/operations.html', 'pages/reports.html',
+  'pages/employee-history.html', 'pages/available-items.html',
+  'pages/delivered-items.html', 'pages/stock-validity.html',
+  'pages/employee-groups.html', 'pages/import-employees.html', 'pages/materials.html',
+]);
+function lerComMoldura(rel) {
+  const html = ler(rel);
+  if (!PAGINAS_MOLDURA.has(rel)) return html;
+  const pg = abrirPagina(rel);
+  const nav = pg.documento.querySelector('.sidebar .nav');
+  assert.ok(nav, `${rel}: moldura montada`);
+  const serializar = (no) => {
+    if (no.nodeType === 3) return no.textContent;
+    const attrs = Object.entries(no.atributos).map(([chave, valor]) => ` ${chave}="${valor}"`).join('');
+    return `<${no.localName}${attrs}>${no.childNodes.map(serializar).join('')}</${no.localName}>`;
+  };
+  const marca = pg.documento.querySelector('.sidebar .brand');
+  const menu = `<nav class="nav">\n${nav.children.map((item) => `        ${serializar(item)}`).join('\n')}\n      </nav>`;
+  return html.replace('<div class="layout">\n',
+    `<div class="layout">\n    <aside class="sidebar">\n      ${serializar(marca)}\n\n      ${menu}\n    </aside>\n`);
+}
+
+// Alguns contratos de lógica executam somente a IIFE embutida da página em
+// um DOM mínimo. Carrega os scripts externos reais, na ordem do HTML, em uma
+// cópia da própria página sem essa IIFE; o contrato isolado recebe o módulo
+// real. A proteção da sessão no DOM completo é verificada separadamente.
+// `simulados` substitui, na janela do módulo, a sessão e as permissões pelas do contrato isolado.
+function molduraParaScriptIsolado(rel, simulados = {}) {
+  const html = ler(rel);
+  const inicio = html.lastIndexOf('<script>');
+  const fim = html.lastIndexOf('</script>');
+  assert.ok(inicio !== -1 && fim > inicio, `${rel}: script embutido ausente`);
+  const semIife = `${html.slice(0, inicio)}<script></script>${html.slice(fim + '</script>'.length)}`;
+  const pg = abrirPagina(rel, { html: semIife });
+  assert.ok(pg.janela.EpiMolduraPaginas, `${rel}: módulo compartilhado não carregou`);
+  Object.assign(pg.janela, simulados);
+  return pg.janela.EpiMolduraPaginas;
+}
+
 module.exports = {
-  abrirPagina, turnstileFalso, existePagina, ler, semComentarios, semComentariosHtml, scriptsDe, arquivosLocaisDe, RAIZ, SVG_NS, URL_TURNSTILE, COM_ESQUEMA,
+  abrirPagina, turnstileFalso, existePagina, ler, lerComMoldura, molduraParaScriptIsolado, semComentarios, semComentariosHtml, scriptsDe, arquivosLocaisDe, RAIZ, SVG_NS, URL_TURNSTILE, COM_ESQUEMA,
 };
