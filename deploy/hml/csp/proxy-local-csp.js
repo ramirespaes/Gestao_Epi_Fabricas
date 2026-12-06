@@ -19,6 +19,7 @@ class RecusaProxyLocal extends Error {
 }
 const recusar = (codigo, mensagem) => { throw new RecusaProxyLocal(codigo, mensagem); };
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const ordemBinaria = (a, b) => (a < b ? -1 : Number(a > b));
 
 function lerManifesto(texto) {
   const mapa = new Map();
@@ -54,8 +55,8 @@ function carregarPoliticasLocais({ release, selo, raiz }) {
   const politicas = JSON.parse(bytesSelo).politicas;
 
   const manifesto = lerManifesto(manifestoTexto);
-  const servidos = arquivosDe(raiz).sort();
-  if (servidos.join('\n') !== [...manifesto.keys()].sort().join('\n')) recusar('PACOTE_DIVERGENTE', 'a árvore servida não tem os mesmos arquivos do Portal selado');
+  const servidos = arquivosDe(raiz).sort(ordemBinaria);
+  if (servidos.join('\n') !== [...manifesto.keys()].sort(ordemBinaria).join('\n')) recusar('PACOTE_DIVERGENTE', 'a árvore servida não tem os mesmos arquivos do Portal selado');
   for (const rel of servidos) {
     if (sha256(fs.readFileSync(path.join(raiz, rel))) !== manifesto.get(rel)) recusar('PACOTE_DIVERGENTE', `${rel}: conteúdo diferente do Portal selado`);
   }

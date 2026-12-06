@@ -17,6 +17,7 @@ const SUDOERS_MODELO = 'deploy/hml/nginx/sudoers-executor.modelo';
 const LANCADOR_INSTALADO = '/opt/safework/executor-nginx/lancador-executor.sh';
 const USUARIO = 'safework-cd';
 const recusar = (codigo, m) => { throw Object.assign(new Error(m || codigo), { codigo }); };
+const ordemBinaria = (a, b) => (a < b ? -1 : Number(a > b));
 
 function arquivosDoPacote(raiz) {
   const vistos = new Set();
@@ -33,7 +34,7 @@ function arquivosDoPacote(raiz) {
   };
   visitar(AUXILIAR);
   const modelos = fs.readdirSync(path.join(raiz, 'deploy/hml/nginx')).filter((n) => n.endsWith('.modelo') && n !== path.basename(SUDOERS_MODELO)).map((n) => `deploy/hml/nginx/${n}`);
-  return [...vistos, ...modelos, LANCADOR].sort();
+  return [...vistos, ...modelos, LANCADOR].sort(ordemBinaria);
 }
 
 const gerarManifesto = (raiz) => arquivosDoPacote(raiz)

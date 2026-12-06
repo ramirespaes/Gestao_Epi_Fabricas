@@ -29,6 +29,7 @@ class ErroExecutor extends Error {
 }
 const recusar = (codigo, mensagem) => { throw new ErroExecutor(codigo, mensagem); };
 const exigir = (ok, codigo, mensagem) => { if (!ok) recusar(codigo, mensagem); };
+const ordemBinaria = (a, b) => (a < b ? -1 : Number(a > b));
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const HEX64 = /^[0-9a-f]{64}$/;
 const ROTULO = /^hml-\d{8}T\d{6}-[0-9a-f]{7}(-retroativo)?$/;
@@ -53,15 +54,15 @@ function lerConfig(arquivo = CONFIG_PADRAO, { uid = 0 } = {}) {
   exigirPrivilegiado(arquivo, uid);
   let cfg;
   try { cfg = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { recusar('CONFIG_INVALIDA', 'configuração ilegível'); }
-  exigir(cfg && typeof cfg === 'object' && Object.keys(cfg).sort().join(',') === CHAVES_CONFIG, 'CONFIG_INVALIDA', 'chaves da configuração');
+  exigir(cfg && typeof cfg === 'object' && Object.keys(cfg).sort(ordemBinaria).join(',') === CHAVES_CONFIG, 'CONFIG_INVALIDA', 'chaves da configuração');
   for (const d of [cfg.geracoes, cfg.manifestos, cfg.custodia, cfg.registros, path.dirname(cfg.link || '')]) exigirPrivilegiado(d, uid);
   exigir(typeof cfg.link === 'string' && path.isAbsolute(cfg.link), 'CONFIG_INVALIDA', 'link');
-  exigir(cfg.bases && Object.keys(cfg.bases).sort().join(',') === 'painel,portal' && Object.values(cfg.bases).every((b) => typeof b === 'string' && path.isAbsolute(b)), 'CONFIG_INVALIDA', 'bases');
+  exigir(cfg.bases && Object.keys(cfg.bases).sort(ordemBinaria).join(',') === 'painel,portal' && Object.values(cfg.bases).every((b) => typeof b === 'string' && path.isAbsolute(b)), 'CONFIG_INVALIDA', 'bases');
   exigir([cfg.nginx, cfg.systemctl].every((b) => typeof b === 'string' && path.isAbsolute(b)) && /^[a-z][a-z0-9.@-]*$/.test(cfg.servico || ''), 'CONFIG_INVALIDA', 'binários');
   exigir(cfg.valores && typeof cfg.valores === 'object' && !Array.isArray(cfg.valores), 'CONFIG_INVALIDA', 'valores');
   exigir(typeof cfg.homologacao === 'string' && cfg.homologacao.length > 0, 'CONFIG_INVALIDA', 'homologacao');
   const a = cfg.aws;
-  exigir(a && Object.keys(a).sort().join(',') === CHAVES_AWS && path.isAbsolute(a.binario || '') && /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(a.bucket || '')
+  exigir(a && Object.keys(a).sort(ordemBinaria).join(',') === CHAVES_AWS && path.isAbsolute(a.binario || '') && /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(a.bucket || '')
     && /^[0-9]{12}$/.test(a.conta || '') && /^[a-z]{2}-[a-z]+-[1-9]$/.test(a.regiao || '') && /^[A-Za-z0-9+=,.@_-]{1,64}$/.test(a.papel || ''), 'CONFIG_INVALIDA', 'aws');
   return cfg;
 }
@@ -78,7 +79,7 @@ function lerArgumentos(argv) {
     exigir(chave && OPERACOES[op].includes(chave[1]) && !Object.hasOwn(args, chave[1]) && typeof argv[i + 1] === 'string', 'ARGUMENTOS_INVALIDOS');
     args[chave[1]] = argv[i + 1];
   }
-  exigir(Object.keys(args).sort().join(',') === OPERACOES[op].join(','), 'ARGUMENTOS_INVALIDOS');
+  exigir(Object.keys(args).sort(ordemBinaria).join(',') === OPERACOES[op].join(','), 'ARGUMENTOS_INVALIDOS');
   if (args.id !== undefined) exigir(P.ID.test(args.id), 'ARGUMENTOS_INVALIDOS');
   return { op, args };
 }
@@ -252,6 +253,7 @@ async function principal(argv) {
   }
 }
 
-if (require.main === module) principal(process.argv.slice(2));
+// Rejeição só se a própria resposta de erro falhar: sai com erro, sem resposta (o cliente recusa).
+if (require.main === module) principal(process.argv.slice(2)).catch(() => { process.exitCode = 1; });
 
 module.exports = { lerConfig, lerArgumentos, executar, criarLeitorS3, autorizarExecucao, principal, HOMOLOGACAO_APROVADA, CONFIG_PADRAO, OPERACOES, ErroExecutor };

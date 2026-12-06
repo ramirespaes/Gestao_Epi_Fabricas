@@ -25,6 +25,7 @@ class ErroAtivacao extends Error {
 }
 const recusar = (codigo, mensagem) => { throw new ErroAtivacao(codigo, mensagem); };
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const ordemBinaria = (a, b) => (a < b ? -1 : Number(a > b));
 const ROTULO = /^hml-\d{8}T\d{6}-[0-9a-f]{7}(-retroativo)?$/;
 const modelo = (nome) => fs.readFileSync(MODELOS.find((m) => m.endsWith(`/${nome}`)), 'utf8');
 
@@ -77,7 +78,7 @@ function conteudoDaGeracao({ selo, bases, geracoes, valores = {} }) {
   return { dir, arquivos };
 }
 
-const manifestoDe = (arquivos) => Object.fromEntries(Object.keys(arquivos).sort().map((n) => [n, sha256(arquivos[n])]));
+const manifestoDe = (arquivos) => Object.fromEntries(Object.keys(arquivos).sort(ordemBinaria).map((n) => [n, sha256(arquivos[n])]));
 
 /** Grava a geração (imutável). Já existente: só aceita se for idêntica; diferente é recusada. */
 function prepararGeracao(opcoes) {
@@ -86,7 +87,7 @@ function prepararGeracao(opcoes) {
   if (fs.existsSync(dir)) {
     if (fs.lstatSync(dir).isSymbolicLink()) recusar('GERACAO_DIVERGENTE', 'a geração existente é um link');
     const existentes = listar(dir);
-    const iguais = existentes.join(',') === Object.keys(arquivos).sort().join(',') && existentes.every((n) => sha256(fs.readFileSync(path.join(dir, n))) === manifesto[n]);
+    const iguais = existentes.join(',') === Object.keys(arquivos).sort(ordemBinaria).join(',') && existentes.every((n) => sha256(fs.readFileSync(path.join(dir, n))) === manifesto[n]);
     if (!iguais) recusar('GERACAO_DIVERGENTE', `a geração ${path.basename(dir)} já existe com outro conteúdo`);
     return { dir, manifesto, reutilizada: true };
   }
@@ -110,13 +111,13 @@ function listar(dir, rel = '') {
     const filho = rel ? `${rel}/${e.name}` : e.name;
     if (e.isSymbolicLink()) recusar('GERACAO_DIVERGENTE', `link na geração: ${filho}`);
     return e.isDirectory() ? listar(dir, filho) : [filho];
-  }).sort();
+  }).sort(ordemBinaria);
 }
 
 /** Confere uma geração gravada contra o manifesto esperado (antes de apontá-la). */
 function conferirGeracao({ dir, manifesto }) {
   const nomes = listar(dir);
-  if (nomes.join(',') !== Object.keys(manifesto).sort().join(',')) recusar('GERACAO_DIVERGENTE', 'arquivos da geração diferentes do manifesto');
+  if (nomes.join(',') !== Object.keys(manifesto).sort(ordemBinaria).join(',')) recusar('GERACAO_DIVERGENTE', 'arquivos da geração diferentes do manifesto');
   for (const n of nomes) if (sha256(fs.readFileSync(path.join(dir, n))) !== manifesto[n]) recusar('GERACAO_DIVERGENTE', `${n} difere do manifesto`);
 }
 

@@ -95,8 +95,8 @@ const espacoHtml = (c) => c === ' ' || c === '\n' || c === '\r' || c === '\t' ||
 const letraHtml = (c) => c && /[A-Za-z]/.test(c);
 function entidadeHtml(valor) {
   const nomes = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
-  return valor.replace(/&([^;\s]+);|&/g, (original, nome) => {
-    if (!nome) recusar('HTML_NAO_ANALISAVEL', 'entidade HTML sem ponto e vírgula em atributo inline');
+  return valor.replace(/&([^;\s&]*)(;?)/g, (original, nome, pontoEVirgula) => {
+    if (!nome || !pontoEVirgula) recusar('HTML_NAO_ANALISAVEL', 'entidade HTML sem ponto e vírgula em atributo inline');
     if (Object.hasOwn(nomes, nome)) return nomes[nome];
     if (/^#[0-9]+$/.test(nome) || /^#x[0-9a-f]+$/i.test(nome)) {
       const numero = nome[1].toLowerCase() === 'x' ? Number.parseInt(nome.slice(2), 16) : Number.parseInt(nome.slice(1), 10);
