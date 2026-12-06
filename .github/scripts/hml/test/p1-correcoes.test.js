@@ -280,7 +280,7 @@ describe('Item 5 — código de saída do executor', () => {
 
 describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudoers)', () => {
   // Pacote sintético: o "auxiliar" só registra que foi carregado e o ambiente que recebeu.
-  function pacote({ alterar } = {}) {
+  function pacote() {
     const d = fs.mkdtempSync(path.join(base, 'pkg-'));
     const raiz = path.join(d, 'opt'); const pkg = path.join(raiz, 'executor-nginx'); const aux = path.join(pkg, 'deploy/hml/nginx');
     fs.mkdirSync(aux, { recursive: true, mode: 0o755 });
@@ -292,18 +292,21 @@ describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudo
     const linhas = ['deploy/hml/nginx/executor-privilegiado.js', 'deploy/hml/nginx/modulo.js'].map((r) => `${sha(fs.readFileSync(path.join(pkg, r)))}  ${r}`);
     fs.writeFileSync(manifesto, `${linhas.join('\n')}\n`, { mode: 0o644 });
     const shims = path.join(d, 'shims'); fs.mkdirSync(shims);
-    fs.writeFileSync(path.join(shims, 'stat'), '#!/bin/sh\n[ "$1" = -c ] && [ "$2" = "%u %a" ] || exit 2\nexec /usr/bin/stat -f "%u %Lp" "$3"\n', { mode: 0o755 });
-    fs.writeFileSync(path.join(shims, 'sha256sum'), '#!/bin/sh\nexec /usr/bin/shasum -a 256 "$@"\n', { mode: 0o755 });
+    const statBin = process.platform === 'darwin' ? path.join(shims, 'stat') : '/usr/bin/stat';
+    const sha256sumBin = process.platform === 'darwin' ? path.join(shims, 'sha256sum') : '/usr/bin/sha256sum';
+    if (process.platform === 'darwin') {
+      fs.writeFileSync(statBin, '#!/bin/sh\n[ "$1" = -c ] && [ "$2" = "%u %a" ] || exit 2\nexec /usr/bin/stat -f "%u %Lp" "$3"\n', { mode: 0o755 });
+      fs.writeFileSync(sha256sumBin, '#!/bin/sh\nexec /usr/bin/shasum -a 256 "$@"\n', { mode: 0o755 });
+    }
     const node = process.execPath;
     const sistema = `0 ${UID}`;
     const texto = fs.readFileSync(LANCADOR, 'utf8').replace(/# --- constantes ---[\s\S]*# --- fim das constantes ---/, [
       '# --- constantes ---', `RAIZ_CONFIAVEL='${raiz}'`, `PACOTE='${pkg}'`, `MANIFESTO='${manifesto}'`, "AUXILIAR='deploy/hml/nginx/executor-privilegiado.js'",
-      `NODE='${node}'`, "ENV_BIN='/usr/bin/env'", `STAT='${path.join(shims, 'stat')}'`, `SHA256SUM='${path.join(shims, 'sha256sum')}'`, "FIND='/usr/bin/find'",
+      `NODE='${node}'`, "ENV_BIN='/usr/bin/env'", `STAT='${statBin}'`, `SHA256SUM='${sha256sumBin}'`, "FIND='/usr/bin/find'",
       `UID_EXECUCAO='${UID}'`, `UIDS_SISTEMA='${sistema}'`, '# --- fim das constantes ---'].join('\n'));
     const lancador = path.join(d, 'lancador.sh'); fs.writeFileSync(lancador, texto, { mode: 0o755 });
-    if (alterar) alterar({ raiz, pkg, aux, manifesto });
     const rodar = (env = {}) => cp.spawnSync('/bin/sh', [lancador, '--op', 'estado'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', ...env } });
-    return { rodar, marcador };
+    return { rodar, marcador, raiz, pkg, aux, manifesto };
   }
   const saida = (r) => JSON.parse(r.stdout.trim());
   test('pacote íntegro: inicia o auxiliar com ambiente vazio e só os argumentos recebidos', () => {
@@ -329,14 +332,20 @@ describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudo
     ['manifesto gravável', ({ manifesto }) => fs.chmodSync(manifesto, 0o666), 'PACOTE_NAO_PROTEGIDO'],
   ]) {
     test(`${nome}: recusa antes de carregar o auxiliar`, () => {
-      const p = pacote({ alterar }); const r = p.rodar();
+      const p = pacote();
+      const controle = p.rodar();
+      assert.equal(controle.status, 0, controle.stdout + controle.stderr);
+      assert.equal(fs.existsSync(p.marcador), true, 'pacote íntegro carregou o auxiliar');
+      fs.rmSync(p.marcador);
+      alterar(p);
+      const r = p.rodar();
       assert.notEqual(r.status, 0);
       assert.deepEqual(saida(r), { ok: false, codigo });
       assert.equal(fs.existsSync(p.marcador), false, 'auxiliar não carregado');
     });
   }
   test('usuário diferente do esperado: recusa', () => {
-    const p = pacote({ alterar: () => {} });
+    const p = pacote();
     const texto = fs.readFileSync(LANCADOR, 'utf8');
     assert.match(texto, /UID_EXECUCAO='0'/);
     assert.match(texto, /exec "\$ENV_BIN" -i "\$NODE"/);
