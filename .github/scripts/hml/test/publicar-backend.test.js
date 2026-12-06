@@ -1,6 +1,6 @@
 'use strict';
 // Publicação do backend (Etapa 1): contexto de autorização próprio, pedido v2 com escopo e chaves S3 em prefixo próprio.
-// O fluxo de frontend não pode mudar: pedido v1, chaves hml/..., contexto e retorno idênticos aos de antes.
+// Frontend: chaves hml/..., contexto e retorno como antes; desde a P1.1 o pedido é v3 com o selo CSP (antes, v1).
 const { describe, test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -48,6 +48,15 @@ function releaseFrontend() {
   }
   fs.writeFileSync(path.join(dir, 'release.json'), JSON.stringify(release));
   return { dir, commit: COMMIT, rotulo: ROTULO, releaseSha256: sha(fs.readFileSync(path.join(dir, 'release.json'))) };
+}
+// P1.1: release real do frontend e o selo CSP-01 dela, para o pedido v3.
+function releaseFrontendSelada() {
+  const { gerarRelease } = require(path.join(RAIZ, '.github/scripts/hml/gerar-release'));
+  const S = require(path.join(RAIZ, 'deploy/hml/csp/selo-csp'));
+  const dir = path.join(novo('hml-front-v3-'), 'release');
+  gerarRelease({ saida: dir, commit: COMMIT, rotulo: ROTULO, atual: true, agora: AGORA });
+  const selo = S.gerarSelo({ dir, commit: COMMIT, rotulo: ROTULO });
+  return { dir, commit: COMMIT, rotulo: ROTULO, releaseSha256: sha(fs.readFileSync(path.join(dir, 'release.json'))), selo, seloSha256: sha(selo) };
 }
 // S3 falso: registra o que foi gravado; o "agente" responde com o recibo informado (ou nenhum).
 function s3Falso({ recibo = null, prefixoDoRecibo } = {}) {
@@ -139,24 +148,31 @@ describe('publicar(): backend', () => {
   });
 });
 
-describe('publicar(): o frontend continua exatamente como antes', () => {
-  test('pedido v1 sem escopo, chaves em hml/, recibo sem escopo', async () => {
-    const f = releaseFrontend();
-    const s3 = s3Falso({ recibo: reciboOk({ releaseSha256: f.releaseSha256 }) });
+describe('publicar(): o frontend mantém chaves e retorno, agora com pedido v3 selado (P1.1)', () => {
+  test('pedido v3 com escopo frontend e selo, chaves em hml/, recibo com escopo e selo', async () => {
+    const f = releaseFrontendSelada();
+    const s3 = s3Falso({ recibo: reciboOk({ releaseSha256: f.releaseSha256, escopo: 'frontend', seloCspSha256: f.seloSha256 }) });
     const recibo = await publicar.publicar({ ...f, ...opcoes, s3 });
     assert.equal(recibo.estado, 'SUCESSO');
     assert.deepEqual(s3.puts.map((p) => p.key), ['hml/blobs/777-1.json', 'hml/pedidos/777-1.json']);
     const pedido = JSON.parse(s3.puts[1].b.toString('utf8'));
-    assert.equal(pedido.versao, 1);
-    assert.equal('escopo' in pedido, false);
+    assert.equal(pedido.versao, 3);
+    assert.equal(pedido.escopo, 'frontend');
+    assert.equal(pedido.seloCspSha256, f.seloSha256);
     assert.doesNotThrow(() => P.validarPedido(pedido, AGORA));
   });
-  test('escopo frontend explícito produz o mesmo pedido v1', async () => {
-    const f = releaseFrontend();
-    const s3 = s3Falso({ recibo: reciboOk({ releaseSha256: f.releaseSha256 }) });
+  test('escopo frontend explícito produz o mesmo pedido v3', async () => {
+    const f = releaseFrontendSelada();
+    const s3 = s3Falso({ recibo: reciboOk({ releaseSha256: f.releaseSha256, escopo: 'frontend', seloCspSha256: f.seloSha256 }) });
     await publicar.publicar({ ...f, ...opcoes, escopo: 'frontend', s3 });
-    assert.equal(JSON.parse(s3.puts[1].b.toString('utf8')).versao, 1);
+    assert.equal(JSON.parse(s3.puts[1].b.toString('utf8')).versao, 3);
     assert.ok(s3.puts.every((p) => p.key.startsWith('hml/')));
+  });
+  test('frontend sem selo é recusado antes de gravar qualquer coisa', async () => {
+    const f = releaseFrontend();
+    const s3 = s3Falso();
+    await assert.rejects(publicar.publicar({ ...f, ...opcoes, s3 }), (e) => e.codigo === 'SELO_AUSENTE');
+    assert.equal(s3.puts.length, 0);
   });
 });
 

@@ -136,3 +136,52 @@ describe('deploy-hml.yml — validar e empacotar continuam sem capacidade de pub
     assert.match(ci, /\n {2}verificacoes-sem-banco:[\s\S]*?Homologação - testes[\s\S]*?\n {2}integracao-postgresql:/, 'o passo está no job sem banco');
   });
 });
+
+// CSP-01: o selo das políticas CSP é gerado e verificado no empacotamento, fora da release, e vira artefato próprio.
+describe('deploy-hml.yml — selo CSP no empacotamento (CSP-01)', () => {
+  const empacotar = texto.split('\n  empacotar:\n')[1].split('\n  publicar:\n')[0];
+  const passosEmp = [...empacotar.matchAll(/^ {6}- name: ([^\n]+)/gm)].map((m) => m[1]);
+  const bloco = (nome) => { const i = empacotar.indexOf(`- name: ${nome}`); return i === -1 ? '' : empacotar.slice(i).split(/\n {6}- name: /)[0]; };
+  const SELAR = 'Selar as políticas CSP do pacote (artefato separado, fora da release)';
+  const GUARDAR_SELO = 'Guardar o selo CSP como artefato próprio (entregue ao publicador desta execução)';
+
+  test('os dois passos existem, uma vez, depois de fixar o hash da release e antes de guardar a release', () => {
+    const i = (n) => passosEmp.indexOf(n);
+    for (const n of [SELAR, GUARDAR_SELO]) assert.equal(passosEmp.filter((p) => p === n).length, 1, n);
+    assert.ok(i('Fixar hash da release antes da aprovação') >= 0);
+    assert.deepEqual([i(SELAR), i(GUARDAR_SELO), i('Guardar release como artefato da execução')], [i('Fixar hash da release antes da aprovação') + 1, i('Fixar hash da release antes da aprovação') + 2, i('Fixar hash da release antes da aprovação') + 3]);
+  });
+
+  test('gera e verifica obrigatoriamente, com a identidade fixada; o selo fica fora de $RUNNER_TEMP/release', () => {
+    const b = bloco(SELAR);
+    assert.match(b, /RELEASE_SHA256: \$\{\{ steps\.selo\.outputs\.release_sha256 \}\}/);
+    assert.match(b, /node deploy\/hml\/csp\/selo-csp\.js gerar --release "\$RUNNER_TEMP\/release" --commit "\$COMMIT" --rotulo "\$ROTULO" --saida "\$RUNNER_TEMP\/selo-csp\/selo-csp\.json"/);
+    assert.match(b, /node deploy\/hml\/csp\/selo-csp\.js verificar --release "\$RUNNER_TEMP\/release" --selo "\$RUNNER_TEMP\/selo-csp\/selo-csp\.json" --commit "\$COMMIT" --rotulo "\$ROTULO" --release-sha256 "\$RELEASE_SHA256"/);
+    assert.doesNotMatch(b, /\|\| *true|continue-on-error|set \+e/, 'falha do selo interrompe o job');
+    assert.doesNotMatch(b, /\$RUNNER_TEMP\/release\/[^"]*selo/, 'nada do selo dentro da release');
+  });
+
+  // P1 (aprovada por Ramires): a publicação passa a receber o selo, mas só o desta execução, por ID, com o hash do CI.
+  test('o selo é artefato próprio, fora da release; a publicação recebe só o desta execução, por ID e com o hash do CI', () => {
+    const b = bloco(GUARDAR_SELO);
+    assert.match(b, /id: selo_artefato\n/);
+    assert.match(b, /name: selo-csp-\$\{\{ needs\.validar\.outputs\.rotulo \}\}/);
+    assert.match(b, /path: \$\{\{ runner\.temp \}\}\/selo-csp\n/);
+    assert.match(b, /if-no-files-found: error/);
+    assert.match(bloco('Guardar release como artefato da execução'), /path: \$\{\{ runner\.temp \}\}\/release\n/);
+    assert.match(texto, /\n {6}selo_csp_sha256: \$\{\{ steps\.selo_csp\.outputs\.selo_csp_sha256 \}\}\n {6}selo_artifact_id: \$\{\{ steps\.selo_artefato\.outputs\.artifact-id \}\}\n/);
+    const publicar = texto.split('\n  publicar:\n')[1].split(/\n {2}\w+:\n/)[0];
+    const baixar = publicar.split('- name: Baixar somente o selo CSP produzido nesta execução')[1].split(/\n {6}- name: /)[0];
+    assert.match(baixar, /artifact-ids: \$\{\{ needs\.empacotar\.outputs\.selo_artifact_id \}\}\n {10}path: \$\{\{ runner\.temp \}\}\/selo-aprovado\n/);
+    assert.doesNotMatch(baixar, /pattern:|name:|run-id:|repository:|github-token:|merge-multiple/, 'só por ID, desta execução');
+    // 5 menções: artifact-ids e path do download; caminho (selo-aprovado/selo-csp.json, duas) e hash nas variáveis.
+    assert.equal((publicar.match(/selo_csp|selo-csp|selo_artifact_id|selo-aprovado/g) || []).length, 5, 'só o download e as duas variáveis do publicador');
+    assert.match(publicar, /HML_SELO_CSP: \$\{\{ runner\.temp \}\}\/selo-aprovado\/selo-csp\.json\n {10}HML_SELO_CSP_SHA256: \$\{\{ needs\.empacotar\.outputs\.selo_csp_sha256 \}\}\n/);
+    assert.ok(publicar.indexOf('Baixar somente o selo CSP') < publicar.indexOf('uses: aws-actions/'), 'selo obtido antes das credenciais');
+  });
+
+  test('sem permissões novas: o empacotar continua sem bloco permissions próprio, sem credenciais e sem environment', () => {
+    assert.doesNotMatch(empacotar, /^ {4}permissions:/m);
+    assert.doesNotMatch(empacotar, /environment:|id-token|aws-actions|secrets\./);
+  });
+});

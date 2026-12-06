@@ -9,13 +9,24 @@ function prefixoDoEscopo(escopo) {
   P.exigir(typeof escopo === 'string' && Object.hasOwn(PREFIXO_POR_ESCOPO, escopo), 'ESCOPO_INVALIDO');
   return PREFIXO_POR_ESCOPO[escopo];
 }
-async function publicar({ dir, commit, rotulo, releaseSha256, id, permitirAnterior = false, escopo = 'frontend', s3, agora = Date.now, esperar = ms => new Promise(r => setTimeout(r, ms)), tentativas = 60 }) {
+// Frontend (P1.1): só v3. O selo CSP-01 conferido no CI é obrigatório, o hash precisa ser o registrado pelo CI e o
+// empacotarComSelo o reconfere contra a release antes de qualquer envio. Backend: pedido v2, sem selo, como antes.
+async function publicar({ dir, commit, rotulo, releaseSha256, id, permitirAnterior = false, escopo = 'frontend', s3, selo, seloSha256, agora = Date.now, esperar = ms => new Promise(r => setTimeout(r, ms)), tentativas = 60 }) {
   const prefixo = prefixoDoEscopo(escopo);
-  const blob = P.empacotar(dir, { commit, rotulo, releaseSha256, escopo });
+  let blob, extra;
+  if (escopo === 'backend') {
+    blob = P.empacotar(dir, { commit, rotulo, releaseSha256, escopo });
+    extra = { versao: 2, escopo };
+  } else {
+    P.conferirRelease({ dir, commit, rotulo, releaseSha256, escopo });
+    P.exigir(Buffer.isBuffer(selo) && N.HEX64.test(seloSha256 || ''), 'SELO_AUSENTE');
+    P.exigir(N.sha256(selo) === seloSha256, 'SELO_DIVERGENTE');
+    blob = P.empacotarComSelo(dir, { commit, rotulo, releaseSha256 }, selo);
+    extra = { versao: 3, escopo, seloCspSha256: seloSha256 };
+  }
   const t = agora();
   const corpo = { repositorio: P.REPO, id, commit, rotulo, releaseSha256, blobSha256: N.sha256(blob), permitirAnterior, criadoEm: new Date(t).toISOString(), expiraEm: new Date(t + 8 * 60000).toISOString() };
-  // Frontend: pedido v1, idêntico ao de sempre. Backend: pedido v2 com o escopo explícito.
-  const pedido = P.validarPedido(escopo === 'backend' ? { versao: 2, escopo, ...corpo } : { versao: 1, ...corpo }, t, { escopo });
+  const pedido = P.validarPedido({ ...extra, ...corpo }, t, { escopo });
   // O pedido é a autorização; só existe depois de o conteúdo estar completo.
   await s3.put(`${prefixo}/blobs/${id}.json`, blob);
   await s3.put(`${prefixo}/pedidos/${id}.json`, Buffer.from(JSON.stringify(pedido)));
@@ -61,7 +72,8 @@ async function principal() {
   const e = process.env;
   const { permitirAnterior, escopo = 'frontend' } = decidirContexto(e);
   const s3 = criarS3({ bucket: e.HML_BUCKET, conta: e.HML_CONTA, regiao: e.HML_REGIAO, prefixo: prefixoDoEscopo(escopo) });
-  const recibo = await publicar({ dir: e.HML_RELEASE_DIR, commit: e.HML_COMMIT, rotulo: e.HML_ROTULO, releaseSha256: e.HML_RELEASE_SHA256, id: `${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`, permitirAnterior, escopo, s3 });
+  const selo = escopo === 'backend' || !e.HML_SELO_CSP ? undefined : fs.readFileSync(e.HML_SELO_CSP);
+  const recibo = await publicar({ dir: e.HML_RELEASE_DIR, commit: e.HML_COMMIT, rotulo: e.HML_ROTULO, releaseSha256: e.HML_RELEASE_SHA256, id: `${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`, permitirAnterior, escopo, s3, selo, seloSha256: e.HML_SELO_CSP_SHA256 });
   if (e.GITHUB_STEP_SUMMARY) {
     const texto = escopo === 'backend'
       ? `\nPublicação do backend confirmada: ${recibo.commit}. Recibo de escopo backend validado contra o pedido aprovado.\n`
