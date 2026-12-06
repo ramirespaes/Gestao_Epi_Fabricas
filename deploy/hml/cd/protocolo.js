@@ -9,6 +9,9 @@ const ESCOPOS = ['frontend', 'backend'];
 const escopoValido = e => typeof e === 'string' && ESCOPOS.includes(e);
 const CHAVES_PEDIDO_V1 = 'blobSha256,commit,criadoEm,expiraEm,id,permitirAnterior,releaseSha256,repositorio,rotulo,versao';
 const CHAVES_PEDIDO_V2 = 'blobSha256,commit,criadoEm,escopo,expiraEm,id,permitirAnterior,releaseSha256,repositorio,rotulo,versao';
+// v3 (CSP-03): frontend com o selo CSP-01 no blob (`selo-csp.json`), vinculado ao pedido pelo seloCspSha256.
+const CHAVES_PEDIDO_V3 = 'blobSha256,commit,criadoEm,escopo,expiraEm,id,permitirAnterior,releaseSha256,repositorio,rotulo,seloCspSha256,versao';
+const SELO_ARQUIVO = 'selo-csp.json';
 const CHAVES_RELEASE_BACKEND = 'atual,backend,commit,geradoEm,rotulo';
 const CHAVES_SECAO_BACKEND = 'arquivos,contratos,lockfileSha256,manifestoSha256,migrations,node';
 const REPO = 'ramirespaes/Gestao_Epi_Fabricas';
@@ -75,6 +78,28 @@ function empacotar(dir, identidade) {
   exigir(b.length <= MAX, 'TAMANHO');
   return b;
 }
+// O selo é conferido pela CSP-01 contra a release antes de entrar no blob; a release em si segue o layout legado.
+function empacotarComSelo(dir, identidade, selo) {
+  const { verificarSelo } = require('../csp/selo-csp');
+  verificarSelo({ dir, selo, ...identidade });
+  const pares = json(empacotar(dir, identidade));
+  pares.push([SELO_ARQUIVO, Buffer.from(selo).toString('base64')]);
+  const b = Buffer.from(JSON.stringify(pares));
+  exigir(b.length <= MAX, 'TAMANHO');
+  return b;
+}
+// Tira o selo da entrada extraída (que volta ao layout legado do conferirRelease) e o grava em `destino` se o hash for o do pedido.
+function separarSelo({ dir, destino, seloCspSha256 }) {
+  const abs = path.join(dir, SELO_ARQUIVO);
+  let st;
+  try { st = fs.lstatSync(abs); } catch (e) { if (e.code === 'ENOENT') recusar('SELO_AUSENTE'); throw e; }
+  exigir(st.isFile() && !st.isSymbolicLink() && st.nlink === 1 && st.size <= MAX, 'SELO_AUSENTE');
+  const bytes = fs.readFileSync(abs);
+  exigir(N.HEX64.test(seloCspSha256 || '') && N.sha256(bytes) === seloCspSha256, 'SELO_DIVERGENTE');
+  fs.writeFileSync(destino, bytes, { flag: 'wx', mode: 0o600 });
+  fs.unlinkSync(abs);
+  return bytes;
+}
 function extrair(b, dir) {
   const pares = json(b);
   exigir(Array.isArray(pares) && pares.length > 0 && pares.length <= 5000, 'PACOTE_INVALIDO');
@@ -98,7 +123,8 @@ const escopoDoPedido = p => (p.versao === 1 ? 'frontend' : p.escopo);
 function validarEstruturaPedido(p) {
   exigir(p !== null && typeof p === 'object' && !Array.isArray(p), 'PEDIDO_INVALIDO');
   const chaves = chavesOrdenadas(p);
-  exigir((p.versao === 1 && chaves === CHAVES_PEDIDO_V1) || (p.versao === 2 && chaves === CHAVES_PEDIDO_V2 && escopoValido(p.escopo)), 'PEDIDO_INVALIDO');
+  exigir((p.versao === 1 && chaves === CHAVES_PEDIDO_V1) || (p.versao === 2 && chaves === CHAVES_PEDIDO_V2 && escopoValido(p.escopo))
+    || (p.versao === 3 && chaves === CHAVES_PEDIDO_V3 && p.escopo === 'frontend' && N.HEX64.test(p.seloCspSha256)), 'PEDIDO_INVALIDO');
   exigir(p.repositorio === REPO && ID.test(p.id) && N.SHA_COMPLETO.test(p.commit) && N.ROTULO.test(p.rotulo) && N.HEX64.test(p.releaseSha256) && N.HEX64.test(p.blobSha256) && typeof p.permitirAnterior === 'boolean', 'PEDIDO_INVALIDO');
   return p;
 }
@@ -115,12 +141,16 @@ function validarPedido(p, agora = Date.now(), { escopo = 'frontend' } = {}) {
 function validarRecibo(r, p) {
   exigir(r && r.id === p.id && r.commit === p.commit && r.releaseSha256 === p.releaseSha256 && ['SUCESSO', 'RECUSADO', 'FALHOU', 'CRITICO'].includes(r.estado), 'RECIBO_INVALIDO');
   // O recibo repete o escopo do pedido v2; para o pedido v1 (frontend) o recibo não tem escopo, como sempre foi.
-  exigir(r.escopo === (p.versao === 2 ? p.escopo : undefined), 'RECIBO_INVALIDO');
+  exigir(r.escopo === (p.versao === 1 ? undefined : p.escopo), 'RECIBO_INVALIDO');
+  exigir(r.seloCspSha256 === (p.versao === 3 ? p.seloCspSha256 : undefined), 'RECIBO_INVALIDO');
   exigir(r.estado === 'SUCESSO' && r.verificado === true, 'DEPLOY_NAO_APROVADO');
   return r;
 }
+// Recibo do agente: v1 sem escopo; v2 e v3 repetem o escopo (como o validarRecibo exige); v3 repete também o selo.
+const reciboDe = (p, resultado) => ({ id: p.id, commit: p.commit, releaseSha256: p.releaseSha256,
+  ...(p.versao === 1 ? {} : { escopo: p.escopo }), ...(p.versao === 3 ? { seloCspSha256: p.seloCspSha256 } : {}), ...resultado });
 function validarDestino(e) {
   exigir(/^[0-9]{12}$/.test(e.HML_CONTA || '') && /^[a-z]{2}-[a-z]+-[1-9]$/.test(e.HML_REGIAO || '') && /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(e.HML_BUCKET || ''), 'DESTINO_INVALIDO');
   exigir(typeof e.HML_ROLE === 'string' && new RegExp(`^arn:aws:iam::${e.HML_CONTA}:role/[A-Za-z0-9_+=,.@/-]+$`).test(e.HML_ROLE), 'ROLE_INVALIDA');
 }
-module.exports = { COMPONENTES, ESCOPOS, escopoDoPedido, chavesOrdenadas, REPO, ID, MAX, exigir, json, arquivos, conferirRelease, empacotar, extrair, validarEstruturaPedido, validarPedido, validarRecibo, validarDestino };
+module.exports = { COMPONENTES, ESCOPOS, escopoDoPedido, chavesOrdenadas, REPO, ID, MAX, exigir, json, arquivos, conferirRelease, empacotar, empacotarComSelo, separarSelo, SELO_ARQUIVO, extrair, validarEstruturaPedido, validarPedido, validarRecibo, reciboDe, validarDestino };

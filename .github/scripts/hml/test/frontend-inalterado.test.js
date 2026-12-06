@@ -7,10 +7,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const RAIZ = path.resolve(__dirname, '../../../..');
+const { desfazerP1 } = require('./delta-p1-workflow');
 const PROTEGIDOS = {
-  'deploy/hml/cd/agente.js': 'a587acdb127b9bd81c7db926408d3247a0396df353ab85812a82417c164a2336',
-  'deploy/hml/cd/protocolo.js': '5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61',
-  'deploy/hml/cd/publicar.js': '6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a',
+  'deploy/hml/cd/agente.js': '1e3dbbf60606df60ade1764e42b68592971932de248dbc6654bd4453cd8c6f51', // P1 aprovada (antes bd25c20138f07c704dae138dd9ce2c5a806d09d11ba540d481cac4d7344f8b8d, CSP-04; antes 7de5e9f8787f23b333148f844d6f4b13713a06fb1a26b74b4d923ee2ea508b2a, CSP-03; antes a587acdb127b9bd81c7db926408d3247a0396df353ab85812a82417c164a2336)
+  'deploy/hml/cd/protocolo.js': 'ad22703e292dbed0571dbcaac23ac6d60e096be8400dbad21f1fe43a4a0cc7f1', // P1 aprovada (antes 3e2c3f8b7cf482e7a8c4e37552b18fcfe6ef95c1112ed10a0cdb6bb98f4a3382, CSP-03; antes 5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61)
+  'deploy/hml/cd/publicar.js': '20108c3bd7c7c16d9b8a402026fe78a2b4c3fd9f17f550470c18fffd5cd8c124', // P1 aprovada (antes 6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a)
   'deploy/hml/cd/s3.js': 'd62e413f70a0fc76fff97d5e3e3154add8aa810b2a2fa09be358a6ef8239335d',
   'deploy/hml/cd/iam-agente.modelo.json': '0b58d02217ef3acf6552fa69ea7ac940e327fa7fea6c1432223501b38f5c7926',
   'deploy/hml/cd/iam-confianca.modelo.json': 'c2b8e3a80f819c5361e25b8f8ff6b1b5e20a26ec76014762d2ad64d8738787d2',
@@ -46,7 +47,18 @@ const PROTEGIDOS = {
 const HASHES_ATUAIS = {
   '.github/workflows/ci.yml': '061c178bad954002658c917b22be6e3a9a5d843fd8626a31f368ffa5b83eea91',
   '.github/workflows/deploy-hml-backend.yml': 'fb8726a0a616b4e237425694a8831ff13a02d284f50740db9fc891f71f588cae',
-  '.github/workflows/deploy-hml.yml': '8dc676a67f66490d8a6a59972d795d072f0b29556b419490d492f243b1733381',
+  // CSP-01 (05/12/2026, aprovado por Ramires): ganhou só os dois passos do selo CSP no empacotar (BLOCO_CSP_01).
+  '.github/workflows/deploy-hml.yml': '8f284eb9894807a9d5cd46b2973d754297096189eb658b9a01913f2f0a36cd12',
+};
+// O bloco CSP-01 é fixado pelo seu SHA-256 e retirado antes da comparação com o hash protegido, que não muda.
+const BLOCO_CSP_01 = { inicio: '      # CSP-01: selo', fim: '      - name: Guardar release como artefato da execução', sha256: 'ea665747902c9824b868ab1c0f6bde5ea22df02c55e06cc393687f9f9673e28e' };
+const semBlocoCsp01 = (rel, texto) => {
+  if (rel !== '.github/workflows/deploy-hml.yml') return texto;
+  const i = texto.indexOf(BLOCO_CSP_01.inicio);
+  const f = texto.indexOf(BLOCO_CSP_01.fim);
+  assert.ok(i > 0 && f > i && texto.split(BLOCO_CSP_01.inicio).length === 2, 'bloco CSP-01 presente uma única vez, antes de guardar a release');
+  assert.equal(crypto.createHash('sha256').update(texto.slice(i, f)).digest('hex'), BLOCO_CSP_01.sha256, 'bloco CSP-01 inalterado');
+  return texto.slice(0, i) + texto.slice(f);
 };
 const comPinsAnteriores = (rel, texto) => [
   ['actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1', rel === '.github/workflows/ci.yml' ? 'actions/checkout@v4' : 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2'],
@@ -60,10 +72,12 @@ const sha = (conteudo) => crypto.createHash('sha256').update(conteudo).digest('h
 describe('preservação do frontend e das proteções do backend', () => {
   for (const [rel, esperado] of Object.entries(PROTEGIDOS)) {
     test(`hash inalterado: ${rel}`, () => {
-      const conteudo = fs.readFileSync(path.join(RAIZ, rel));
+      const lido = fs.readFileSync(path.join(RAIZ, rel));
+      // P1: o deploy-hml.yml é comparado depois de desfeito o delta exato da P1 (delta-p1-workflow.js); os hashes não mudam.
+      const conteudo = rel === '.github/workflows/deploy-hml.yml' ? Buffer.from(desfazerP1(lido.toString('utf8'))) : lido;
       if (HASHES_ATUAIS[rel]) {
         assert.equal(sha(conteudo), HASHES_ATUAIS[rel], rel);
-        assert.equal(sha(comPinsAnteriores(rel, conteudo.toString('utf8'))), esperado, rel);
+        assert.equal(sha(comPinsAnteriores(rel, semBlocoCsp01(rel, conteudo.toString('utf8')))), esperado, rel);
       } else {
         assert.equal(sha(conteudo), esperado, rel);
       }

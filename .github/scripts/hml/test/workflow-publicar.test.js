@@ -12,7 +12,8 @@ test('o recorte examinado é exclusivamente o job publicar: termina no último p
   assert.ok(job.endsWith('        run: node deploy/hml/cd/publicar.js\n'), 'o recorte termina no último passo do publicar');
   assert.doesNotMatch(job, /^ {2}\w+:$/m, 'nenhum outro job dentro do recorte');
   assert.doesNotMatch(job, /conjunto|release-backend|empacotar-backend|continue-on-error|failure\(/);
-  assert.equal((job.match(/^ {6}- name: /gm) || []).length, 7, 'os sete passos do publicar, e só eles');
+  // P1 (aprovada por Ramires): oitavo passo, o download do selo CSP desta execução.
+  assert.equal((job.match(/^ {6}- name: /gm) || []).length, 8, 'os oito passos do publicar, e só eles');
 });
 test('só publicar recebe OIDC e permanece atrás do environment e dos dois interruptores', () => {
   assert.equal((yaml.match(/id-token: write/g) || []).length, 1);

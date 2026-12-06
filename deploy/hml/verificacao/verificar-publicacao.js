@@ -16,7 +16,9 @@
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { inlineDoPacote, verificarSelo } = require('../csp/selo-csp');
 
 // Mesma ordem do sort() padrão (S2871); localeCompare mudaria o manifesto conferido.
 const compararComoTexto = (a, b) => { const x = String(a); const y = String(b); if (x < y) return -1; return x > y ? 1 : 0; };
@@ -115,6 +117,49 @@ function avaliarCsp(politica, { frameAncestorsAceitos = ["'none'"] } = {}) {
   return problemas;
 }
 
+// CSP-02: o inline do HTML servido precisa estar coberto pela CSP servida. A extração é a da CSP-01 (inlineDoPacote),
+// aplicada ao corpo recebido; sintaxe que ela não analisa reprova. Vale a diretiva efetiva, como no navegador.
+function faltasDeCobertura(corpo, politica) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verificar-csp-'));
+  let inline;
+  try {
+    fs.writeFileSync(path.join(dir, 'pagina.html'), corpo);
+    inline = inlineDoPacote(dir);
+  } catch (falha) {
+    return [`HTML não analisável (${falha.codigo || falha.message})`];
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  const d = diretivasDe(politica || '');
+  const efetiva = (...nomes) => new Set(nomes.map((n) => d.get(n)).find((t) => t) || []);
+  const scripts = efetiva('script-src-elem', 'script-src', 'default-src');
+  const estilos = efetiva('style-src-elem', 'style-src', 'default-src');
+  const atributos = efetiva('script-src-attr', 'script-src', 'default-src');
+  const faltas = [];
+  if (inline.script.some((h) => !scripts.has(h))) faltas.push('CSP não cobre script inline');
+  if (inline.style.some((h) => !estilos.has(h))) faltas.push('CSP não cobre estilo inline');
+  if (inline.manipuladores.length && (!atributos.has("'unsafe-hashes'") || inline.manipuladores.some((h) => !atributos.has(h)))) faltas.push('CSP não cobre manipulador inline');
+  return faltas;
+}
+
+// Perfil da política selada de cada página: o Painel tem a sua; no Portal, Atendimento Token e Prévia têm variantes.
+function perfilDaPagina(componente, rel, selo) {
+  if (componente === 'painel') return 'painel';
+  for (const variante of ['atendimento', 'previa']) if (selo.politicas[variante].paginas.includes(rel)) return variante;
+  return 'portal';
+}
+
+// O selo (já conferido pela CSP-01 contra a release) precisa ser da mesma identidade que se espera ver publicada.
+function validarSelo(selo, versaoEsperada) {
+  const ok = selo && typeof selo === 'object' && selo.tipo === 'selo-csp' && selo.release && selo.politicas
+    && ['portal', 'painel'].includes(versaoEsperada.componente)
+    && selo.release.commit === versaoEsperada.commit && selo.release.rotulo === versaoEsperada.rotulo
+    && selo.release[versaoEsperada.componente] && selo.release[versaoEsperada.componente].manifestoSha256 === versaoEsperada.manifestoSha256
+    && ['portal', 'painel', 'atendimento', 'previa'].every((p) => selo.politicas[p] && typeof selo.politicas[p].politica === 'string')
+    && ['atendimento', 'previa'].every((p) => Array.isArray(selo.politicas[p].paginas));
+  if (!ok) throw entrada('o selo CSP não é da release e do componente esperados');
+}
+
 async function pool(itens, concorrencia, trabalho) {
   const resultados = new Array(itens.length);
   let proximo = 0;
@@ -133,7 +178,7 @@ function resumir(falhas, rotuloVazio) {
   return falhas.length > MAX_DETALHES ? `${mostradas} (+${falhas.length - MAX_DETALHES})` : (mostradas || rotuloVazio);
 }
 
-async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = {}, ausentes = [], fetchImpl = globalThis.fetch, concorrencia = 8, timeoutMs = 5000 } = {}) {
+async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = {}, ausentes = [], selo, fetchImpl = globalThis.fetch, concorrencia = 8, timeoutMs = 5000 } = {}) {
   let url;
   try { url = new URL(baseUrl); } catch { throw entrada('baseUrl inválida'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw entrada('baseUrl precisa ser http(s) sem credenciais');
@@ -166,6 +211,7 @@ async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = 
 
   validarVersaoEsperada(versaoEsperada);
   if (!manifesto || typeof manifesto !== 'object' || Object.keys(manifesto).length === 0) throw entrada('manifesto vazio ou ausente: não há o que conferir');
+  if (selo !== undefined) validarSelo(selo, versaoEsperada);
 
   const versao = await pedir('/versao.json');
   const idFalhas = [];
@@ -196,6 +242,7 @@ async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = 
   registrar('ARQUIVOS', arqFalhas, `${arquivos.length} arquivos conferidos por SHA-256`);
 
   const cabFalhas = [];
+  const politicasCsp = {};
   const comResposta = respostas.filter(({ r }) => !r.erro && r.status === 200);
   if (comResposta.length === 0) cabFalhas.push('nenhuma resposta válida para conferir os cabeçalhos');
   for (const { rel, r } of comResposta) {
@@ -205,8 +252,15 @@ async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = 
       if (!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(r.headers.get('cache-control') || '')) cabFalhas.push(`${rel}: sem Cache-Control no-store`);
     } else if (/\.(html|js|css)$/.test(rel) && !/no-cache/i.test(r.headers.get('cache-control') || '')) cabFalhas.push(`${rel}: sem Cache-Control no-cache`);
     if (/\.html$/.test(rel)) {
-      const problemas = avaliarCsp(r.headers.get('content-security-policy'), { frameAncestorsAceitos: rel === PAGINA_ENQUADRAVEL ? ["'none'", "'self'"] : ["'none'"] });
+      const politica = r.headers.get('content-security-policy');
+      politicasCsp[rel] = politica;
+      const problemas = avaliarCsp(politica, { frameAncestorsAceitos: rel === PAGINA_ENQUADRAVEL ? ["'none'", "'self'"] : ["'none'"] });
       if (problemas.length) cabFalhas.push(`${rel}: CSP ${problemas[0]}`);
+      for (const falta of faltasDeCobertura(r.corpo, politica)) cabFalhas.push(`${rel}: ${falta}`);
+      if (selo !== undefined) {
+        const perfil = perfilDaPagina(versaoEsperada.componente, rel, selo);
+        if (String(politica || '').trim() !== selo.politicas[perfil].politica) cabFalhas.push(`${rel}: CSP difere da política selada do perfil ${perfil}`);
+      }
     }
   }
   registrar('CABECALHOS', cabFalhas, 'CSP, no-cache e nosniff conferidos');
@@ -216,7 +270,7 @@ async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = 
   const isoFalhas = isoladas.filter(({ r }) => r.erro || !STATUS_DE_NEGACAO.has(r.status)).map(({ caminho, r }) => `${caminho}: ${r.erro || `HTTP ${r.status}`}`);
   registrar('ISOLAMENTO', isoFalhas, `${proibidos.length} caminhos negados`);
 
-  return { ok: verificacoes.every((v) => v.ok), verificacoes };
+  return { ok: verificacoes.every((v) => v.ok), verificacoes, politicasCsp };
 }
 
 const invalido = (codigo, m) => new ErroVerificacao(codigo, m);
@@ -256,7 +310,7 @@ function lerArgumentos(argv) {
   const v = { isolamentoDe: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const nome = argv[i];
-    if (!['--base-url', '--tipo', '--release', '--componente', '--isolamento-de', '--timeout-ms'].includes(nome) || argv[i + 1] === undefined) throw entrada(`argumento inválido: ${nome}`);
+    if (!['--base-url', '--tipo', '--release', '--componente', '--isolamento-de', '--timeout-ms', '--selo'].includes(nome) || argv[i + 1] === undefined) throw entrada(`argumento inválido: ${nome}`);
     if (nome === '--isolamento-de') v.isolamentoDe.push(argv[i + 1]);
     else v[nome.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = argv[i + 1];
   }
@@ -280,6 +334,14 @@ async function principal(argv) {
     opcoes.manifesto = lerManifestoDoRelease(path.join(v.release, `manifesto-${v.componente}.sha256`), secao);
     const proprios = new Set(Object.keys(opcoes.manifesto));
     opcoes.ausentes = [...new Set(v.isolamentoDe.flatMap((m) => Object.keys(lerManifestoSoFormato(m))))].filter((rel) => !proprios.has(rel)).sort(compararComoTexto);
+    if (v.selo) {
+      // O selo é conferido pela CSP-01 contra a release inteira antes de qualquer requisição.
+      const bytes = fs.readFileSync(v.selo);
+      verificarSelo({ dir: v.release, selo: bytes, commit: release.commit, rotulo: release.rotulo, releaseSha256: sha256(fs.readFileSync(path.join(v.release, 'release.json'))) });
+      opcoes.selo = JSON.parse(bytes.toString('utf8'));
+    }
+  } else if (v.selo) {
+    throw entrada('--selo só vale para estático, com --release');
   }
   return verificarPublicacao(opcoes);
 }

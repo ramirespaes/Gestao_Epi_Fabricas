@@ -10,6 +10,8 @@ const path = require('node:path');
 
 const RAIZ = path.resolve(__dirname, '../../../..');
 const yaml = fs.readFileSync(path.join(RAIZ, '.github/workflows/deploy-hml.yml'), 'utf8');
+const yamlAtual = yaml;
+const { desfazerP1 } = require('./delta-p1-workflow');
 // Hash do deploy-hml.yml da main em d0a3011, antes desta etapa (o mesmo que frontend-inalterado.test.js fixava).
 const HASH_ORIGINAL = '1e4a6bf81ff7b50d107a25a23a27d0ccc8ae4ab8b276b0c6dc97f20c2c533320';
 // O nome do job não tem hífen de propósito: os testes existentes reconhecem a fronteira entre jobs por \w+.
@@ -39,7 +41,17 @@ describe('preservação do frontend e dos controles existentes', () => {
   });
 
   test('antes do job novo, somente os pins Node 24 diferem do arquivo original', () => {
-    const anterior = yaml.slice(0, yaml.indexOf(MARCA) + 1);
+    // CSP-01 (aprovado por Ramires): os dois passos do selo CSP no empacotar, fixados pelo SHA-256, saem antes da comparação.
+    const INICIO_CSP_01 = '      # CSP-01: selo';
+    const FIM_CSP_01 = '      - name: Guardar release como artefato da execução';
+    // P1 (aprovada por Ramires): desfaz o delta exato da P1 antes das comparações históricas, que não mudam.
+    const yaml = desfazerP1(yamlAtual);
+    const i = yaml.indexOf(INICIO_CSP_01);
+    const f = yaml.indexOf(FIM_CSP_01);
+    assert.ok(i > 0 && f > i && yaml.split(INICIO_CSP_01).length === 2, 'bloco CSP-01 presente uma única vez');
+    assert.equal(sha(yaml.slice(i, f)), 'ea665747902c9824b868ab1c0f6bde5ea22df02c55e06cc393687f9f9673e28e', 'bloco CSP-01 inalterado');
+    const semCsp01 = yaml.slice(0, i) + yaml.slice(f);
+    const anterior = semCsp01.slice(0, semCsp01.indexOf(MARCA) + 1);
     const semComentarioFinal = anterior.replace(/(\n {2}#[^\n]*)+\n$/, '\n').replace(/\n\n$/, '\n');
     // Desfaz S8264 e os pins para comparar com o hash original.
     const DO_VALIDAR = '    # S8264: actions: read só aqui, onde a API lista as execuções do CI.\n    permissions:\n      contents: read\n      actions: read\n';
@@ -493,8 +505,8 @@ describe('controles de autorização e segurança não mudaram', () => {
 
   test('scripts e workflow do backend preservam os hashes históricos, descontados os pins Node 24', () => {
     const esperado = {
-      'deploy/hml/cd/protocolo.js': '5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61',
-      'deploy/hml/cd/publicar.js': '6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a',
+      'deploy/hml/cd/protocolo.js': 'ad22703e292dbed0571dbcaac23ac6d60e096be8400dbad21f1fe43a4a0cc7f1', // P1 aprovada (antes 3e2c3f8b7cf482e7a8c4e37552b18fcfe6ef95c1112ed10a0cdb6bb98f4a3382, CSP-03; antes 5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61)
+      'deploy/hml/cd/publicar.js': '20108c3bd7c7c16d9b8a402026fe78a2b4c3fd9f17f550470c18fffd5cd8c124', // P1 aprovada (antes 6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a)
       'deploy/hml/instalador/coordenacao.js': '49040411b3cb721234879c627d7f65dfd4141690e51f882841abd4158cefabfb', // 3B-2B-3B (D1); S7773 NaN -> Number.NaN
       '.github/workflows/deploy-hml-backend.yml': 'f1f3afb14770541fa86dfb7f1797fdf15ab30ee257f87a8afabade93ed52b0e1',
     };

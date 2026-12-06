@@ -74,18 +74,29 @@ test('formato de transporte não extrai traversal, duplicatas nem caminhos absol
   protocolo.extrair(b, destino);
   assert.equal(protocolo.conferirRelease({ ...f, dir: destino }).release.commit, f.commit);
 });
+// P1.1: o publicador do frontend só envia pedido v3 com o selo CSP-01 da release real.
+function selada(t) {
+  const { gerarRelease } = require(path.join(raiz, '.github/scripts/hml/gerar-release'));
+  const S = require(path.join(raiz, 'deploy/hml/csp/selo-csp'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hml-52-v3-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const dir = path.join(base, 'release'), commit = 'a'.repeat(40), rotulo = 'hml-20261107T120000-aaaaaaa';
+  gerarRelease({ saida: dir, commit, rotulo, atual: true, agora: Date.parse('2026-11-07T12:00:00Z') });
+  const selo = S.gerarSelo({ dir, commit, rotulo });
+  return { dir, commit, rotulo, releaseSha256: hash(fs.readFileSync(path.join(dir, 'release.json'))), selo, seloSha256: hash(selo) };
+}
 test('publisher envia blob antes de autorização e só aprova recibo vinculado ao mesmo SHA e execução', async t => {
-  const f = fixture(t), enviados = [], id = '123-1';
-  const s3 = { put: async (key, b) => enviados.push([key, b]), get: async () => Buffer.from(JSON.stringify({ id, commit: f.commit, releaseSha256: f.releaseSha256, estado: 'SUCESSO', verificado: true })) };
+  const f = selada(t), enviados = [], id = '123-1';
+  const s3 = { put: async (key, b) => enviados.push([key, b]), get: async () => Buffer.from(JSON.stringify({ id, commit: f.commit, releaseSha256: f.releaseSha256, escopo: 'frontend', seloCspSha256: f.seloSha256, estado: 'SUCESSO', verificado: true })) };
   await publicar({ ...f, id, s3 });
   assert.deepEqual(enviados.map(p => p[0]), ['hml/blobs/123-1.json', 'hml/pedidos/123-1.json']);
   const p = JSON.parse(enviados[1][1]);
   assert.equal(p.blobSha256, hash(enviados[0][1]));
   for (const extra of [{ id: '124-1' }, { commit: 'b'.repeat(40) }, { releaseSha256: 'b'.repeat(64) }, { estado: 'FALHOU' }, { verificado: false }])
-    assert.throws(() => protocolo.validarRecibo({ id, commit: f.commit, releaseSha256: f.releaseSha256, estado: 'SUCESSO', verificado: true, ...extra }, p));
+    assert.throws(() => protocolo.validarRecibo({ id, commit: f.commit, releaseSha256: f.releaseSha256, escopo: 'frontend', seloCspSha256: f.seloSha256, estado: 'SUCESSO', verificado: true, ...extra }, p));
 });
 test('publisher falha fechado antes de transmitir conteúdo inválido ou depois de timeout', async t => {
-  const f = fixture(t), chamadas = [];
+  const f = selada(t), chamadas = [];
   const s3 = { put: async k => chamadas.push(k), get: async () => null };
   await assert.rejects(publicar({ ...f, commit: 'b'.repeat(40), id: '123-1', s3 }));
   assert.equal(chamadas.length, 0);
