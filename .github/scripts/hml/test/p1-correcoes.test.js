@@ -291,27 +291,34 @@ describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudo
     const manifesto = path.join(raiz, 'executor-nginx.sha256');
     const linhas = ['deploy/hml/nginx/executor-privilegiado.js', 'deploy/hml/nginx/modulo.js'].map((r) => `${sha(fs.readFileSync(path.join(pkg, r)))}  ${r}`);
     fs.writeFileSync(manifesto, `${linhas.join('\n')}\n`, { mode: 0o644 });
+    // Node e ferramentas fora do pacote e do manifesto, em diretório próprio sem escrita de grupo/outros: o toolcache do
+    // runner é 777 e, no Ubuntu 26.04, env, stat e sha256sum são links (o lançador recusa links). Ferramenta do sistema
+    // só é copiada quando é link: o destino real, com o nome original, porque binários multicall escolhem a ferramenta
+    // pelo nome; fora disso usa o original (o macOS encerra cópias de binários do sistema).
+    const ferramentas = path.join(d, 'ferramentas'); fs.mkdirSync(ferramentas, { mode: 0o755 }); fs.chmodSync(ferramentas, 0o755);
+    const copiar = (nome, origem) => { const f = path.join(ferramentas, nome); fs.copyFileSync(fs.realpathSync(origem), f); fs.chmodSync(f, 0o755); return f; };
+    const doSistema = (nome) => { const o = `/usr/bin/${nome}`; return fs.lstatSync(o).isSymbolicLink() ? copiar(nome, o) : o; };
+    const node = copiar('node', process.execPath);
+    const envBin = doSistema('env');
+    const findBin = doSistema('find');
     const shims = path.join(d, 'shims'); fs.mkdirSync(shims);
-    const statBin = process.platform === 'darwin' ? path.join(shims, 'stat') : '/usr/bin/stat';
-    const sha256sumBin = process.platform === 'darwin' ? path.join(shims, 'sha256sum') : '/usr/bin/sha256sum';
+    const statBin = process.platform === 'darwin' ? path.join(shims, 'stat') : doSistema('stat');
+    const sha256sumBin = process.platform === 'darwin' ? path.join(shims, 'sha256sum') : doSistema('sha256sum');
     if (process.platform === 'darwin') {
       fs.writeFileSync(statBin, '#!/bin/sh\n[ "$1" = -c ] && [ "$2" = "%u %a" ] || exit 2\nexec /usr/bin/stat -f "%u %Lp" "$3"\n', { mode: 0o755 });
       fs.writeFileSync(sha256sumBin, '#!/bin/sh\nexec /usr/bin/shasum -a 256 "$@"\n', { mode: 0o755 });
     }
-    // Node fora do pacote e do manifesto, em diretório próprio sem escrita de grupo/outros: o toolcache do runner é 777.
-    const ferramentas = path.join(d, 'ferramentas'); fs.mkdirSync(ferramentas, { mode: 0o755 }); fs.chmodSync(ferramentas, 0o755);
-    const node = path.join(ferramentas, 'node'); fs.copyFileSync(process.execPath, node); fs.chmodSync(node, 0o755);
     const sistema = `0 ${UID}`;
     const texto = fs.readFileSync(LANCADOR, 'utf8').replace(/# --- constantes ---[\s\S]*# --- fim das constantes ---/, [
       '# --- constantes ---', `RAIZ_CONFIAVEL='${raiz}'`, `PACOTE='${pkg}'`, `MANIFESTO='${manifesto}'`, "AUXILIAR='deploy/hml/nginx/executor-privilegiado.js'",
-      `NODE='${node}'`, "ENV_BIN='/usr/bin/env'", `STAT='${statBin}'`, `SHA256SUM='${sha256sumBin}'`, "FIND='/usr/bin/find'",
+      `NODE='${node}'`, `ENV_BIN='${envBin}'`, `STAT='${statBin}'`, `SHA256SUM='${sha256sumBin}'`, `FIND='${findBin}'`,
       `UID_EXECUCAO='${UID}'`, `UIDS_SISTEMA='${sistema}'`, '# --- fim das constantes ---'].join('\n'));
     const lancador = path.join(d, 'lancador.sh'); fs.writeFileSync(lancador, texto, { mode: 0o755 });
     const rodar = (env = {}) => cp.spawnSync('/bin/sh', [lancador, '--op', 'estado'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', ...env } });
     // Dono, modo e tipo de cada caminho que o lançador confere e de seus ancestrais, para a mensagem de falha.
     const diagnostico = () => {
       const linhas = new Set();
-      for (const inicio of [pkg, manifesto, node, '/usr/bin/env', statBin, sha256sumBin, '/usr/bin/find']) {
+      for (const inicio of [pkg, manifesto, node, envBin, statBin, sha256sumBin, findBin]) {
         for (let c = inicio; ; c = path.dirname(c)) {
           let s; try { s = fs.lstatSync(c); } catch { s = null; }
           linhas.add(s ? `${s.uid} ${(s.mode & 0o7777).toString(8)} ${s.isSymbolicLink() ? 'link' : s.isDirectory() ? 'dir' : 'arq'} ${c}` : `ausente ${c}`);
