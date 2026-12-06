@@ -49,7 +49,7 @@ function clienteSimulado(nginx) {
   };
 }
 const nginxInicial = () => ({ ativa: G_ANTERIOR });
-const CSP_HABILITADA = Object.freeze({ ativacao: 'HABILITADA', rollbackCsp04: 'VALIDADO', executorHomologado: 'ENSAIO', executor: { lancador: '/opt/safework/executor-nginx/lancador-executor.sh' } });
+const CSP_HABILITADA = Object.freeze({ ativacao: 'HABILITADA', rollbackCsp04: 'VALIDADO', executorHomologado: 'ENSAIO', executor: { lancador: '/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh' } });
 const POLITICAS = Object.freeze({ 'portal/index.html': "default-src 'none'" });
 
 module.exports = { releaseV3, pedidoV3, clienteSimulado, nginxInicial, CSP_HABILITADA, POLITICAS, COMMIT, ROTULO };

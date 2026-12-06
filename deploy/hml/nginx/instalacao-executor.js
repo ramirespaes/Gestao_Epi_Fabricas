@@ -14,7 +14,7 @@ const path = require('node:path');
 const AUXILIAR = 'deploy/hml/nginx/executor-privilegiado.js';
 const LANCADOR = 'deploy/hml/nginx/lancador-executor.sh';
 const SUDOERS_MODELO = 'deploy/hml/nginx/sudoers-executor.modelo';
-const LANCADOR_INSTALADO = '/opt/safework/executor-nginx/lancador-executor.sh';
+const LANCADOR_INSTALADO = `/opt/safework/executor-nginx/${LANCADOR}`;
 const USUARIO = 'safework-cd';
 const recusar = (codigo, m) => { throw Object.assign(new Error(m || codigo), { codigo }); };
 const ordemBinaria = (a, b) => (a < b ? -1 : Number(a > b));

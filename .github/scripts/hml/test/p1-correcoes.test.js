@@ -243,7 +243,7 @@ describe('Item 4 — rollback retroativo', () => {
 });
 
 describe('Item 5 — código de saída do executor', () => {
-  const csp = { executorHomologado: 'ENSAIO', executor: { lancador: '/opt/safework/executor-nginx/lancador-executor.sh' } };
+  const csp = { executorHomologado: 'ENSAIO', executor: { lancador: '/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh' } };
   const resposta = (obj) => `${JSON.stringify(obj)}\n`;
   const cliente = (r) => CL().criarClienteExecutor(csp, { spawn: () => r, credenciais: () => ({ AccessKeyId: 'A', SecretAccessKey: 'B', SessionToken: 'C' }) });
   test('só exit 0 com uma linha ok:true e resultado objeto confirma a operação', () => {
@@ -270,7 +270,7 @@ describe('Item 5 — código de saída do executor', () => {
     const c = CL().criarClienteExecutor(csp, { spawn: (bin, argv, op) => { vistos.push({ bin, argv, input: op.input }); return { status: 0, signal: null, stdout: resposta({ ok: true, resultado: { rotulo: 'x' } }) }; },
       credenciais: () => ({ AccessKeyId: 'ASIAEXEMPLO', SecretAccessKey: 'segredo-exemplo', SessionToken: 'token-exemplo' }) });
     c.preparar({ id: '900-1' });
-    assert.deepEqual([vistos[0].bin, ...vistos[0].argv], ['/usr/bin/sudo', '-n', '/opt/safework/executor-nginx/lancador-executor.sh', '--op', 'preparar', '--id', '900-1']);
+    assert.deepEqual([vistos[0].bin, ...vistos[0].argv], ['/usr/bin/sudo', '-n', '/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh', '--op', 'preparar', '--id', '900-1']);
     assert.ok(vistos[0].input.includes('segredo-exemplo'));
     c.ativar({ id: '900-1' });
     assert.equal(vistos[1].input, '', 'credenciais só no preparar');
@@ -384,7 +384,7 @@ describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudo
       `${modelo}safework-cd ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx\n`,
       `${modelo}Defaults:safework-cd env_keep += "NODE_OPTIONS"\n`,
       `${modelo}Defaults:safework-cd !env_reset\n`,
-      modelo.replace('/opt/safework/executor-nginx/lancador-executor.sh', '/opt/safework/executor-nginx/*'),
+      modelo.replace('/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh', '/opt/safework/executor-nginx/*'),
     ]) assert.throws(() => validarSudoers(ruim), (e) => e.codigo === 'SUDOERS_INVALIDO', ruim);
   });
   test('manifesto do pacote derivado dos requires transitivos do auxiliar, com modelos e sem testes', () => {
