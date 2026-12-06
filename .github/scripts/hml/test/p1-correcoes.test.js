@@ -40,7 +40,7 @@ function releaseSelada(nome, commit, rotulo, atual) {
   return { dir, commit, rotulo, selo, releaseSha256, blob: P.empacotarComSelo(dir, { commit, rotulo, releaseSha256 }, selo) };
 }
 before(() => {
-  base = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'p1c-'));
+  base = fs.mkdtempSync(path.join(fs.realpathSync(process.env.RUNNER_TEMP || os.tmpdir()), 'p1c-'));
   rel.normal = releaseSelada('normal', '972bce7b77fc0cfef3d7fbb0fdb787abd7bd6c84', 'hml-20261206T120000-972bce7', true);
   rel.outra = releaseSelada('outra', 'a'.repeat(40), 'hml-20261201T120000-aaaaaaa', true);
   rel.retro = releaseSelada('retro', 'b'.repeat(40), 'hml-20261130T120000-bbbbbbb-retroativo', false);
