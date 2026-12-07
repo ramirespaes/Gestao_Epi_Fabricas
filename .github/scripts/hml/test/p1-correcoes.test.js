@@ -17,7 +17,7 @@ const EX = () => require(path.join(RAIZ, 'deploy/hml/nginx/executor-privilegiado
 const CL = () => require(path.join(RAIZ, 'deploy/hml/nginx/cliente-executor'));
 const IN = () => require(path.join(RAIZ, 'deploy/hml/nginx/instalacao-executor'));
 const LANCADOR = path.join(RAIZ, 'deploy/hml/nginx/lancador-executor.sh');
-const { criarNginxSimulado } = require('./apoio-proc-nginx');
+const { criarNginxSimulado, raizAtravessavel } = require('./apoio-proc-nginx');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const UID = process.getuid();
@@ -57,8 +57,12 @@ const pedidoDe = (r, extra = {}) => {
 function s3De(objetos, arn = ARN_OK, conta = CONTA) {
   return { identidade: () => ({ Account: conta, Arn: arn }), obter: (chave) => (objetos.has(chave) ? Buffer.from(objetos.get(chave)) : null) };
 }
+// P4: a raiz root simulada fica numa cadeia atravessável pelo Nginx, exigida pelo lerConfig do executor.
+let raizPrivilegiada = null;
 function ambiente({ nginxT = [] } = {}) {
-  const d = fs.mkdtempSync(path.join(base, 'priv-'));
+  raizPrivilegiada = raizPrivilegiada || raizAtravessavel('p1c-priv-');
+  const d = fs.mkdtempSync(path.join(raizPrivilegiada, 'priv-'));
+  fs.chmodSync(d, 0o755);
   const etc = path.join(d, 'etc'); fs.mkdirSync(etc, { mode: 0o755 });
   const dirs = {}; for (const n of ['geracoes', 'manifestos', 'custodia', 'registros']) { dirs[n] = path.join(etc, n); fs.mkdirSync(dirs[n], { mode: 0o755 }); }
   const legado = path.join(dirs.geracoes, 'legado-20261206T120000'); fs.mkdirSync(legado, { mode: 0o755 });

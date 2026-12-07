@@ -7,7 +7,8 @@ const path = require('node:path');
 const RAIZ = path.resolve(__dirname, '../../../..');
 const EX = require(path.join(RAIZ, 'deploy/hml/nginx/executor-privilegiado'));
 const { releaseV3, pedidoV3 } = require('./apoio-v3');
-const { criarNginxSimulado } = require('./apoio-proc-nginx');
+const { criarNginxSimulado, raizAtravessavel } = require('./apoio-proc-nginx');
+let raiz = null;
 
 const CONTA = '123456789012';
 const PAPEL = 'safework-hml-agente';
@@ -24,9 +25,14 @@ const NAO_EXECUTADO = Object.freeze({ status: null, signal: null, error: Object.
 
 // comando(bin, args, op, ambiente): devolve um resultado para substituir o padrão (status 0 e reload simulado).
 async function preparado(base, opcoesNginx = {}, { comando, cfgExtra = {}, limites } = {}) {
-  const d = fs.mkdtempSync(path.join(base, 'amb-'));
+  // A raiz root simulada fica numa cadeia atravessável pelo Nginx (exigida pelo executor); `base` continua sendo dos testes.
+  raiz = raiz || raizAtravessavel('p4amb-');
+  const d = fs.mkdtempSync(path.join(raiz, 'amb-'));
+  fs.chmodSync(d, 0o755);
   const etc = path.join(d, 'etc'); fs.mkdirSync(etc, { mode: 0o755 });
   const dirs = {}; for (const n of ['geracoes', 'manifestos', 'custodia', 'registros']) { dirs[n] = path.join(etc, n); fs.mkdirSync(dirs[n], { mode: 0o755 }); }
+  fs.chmodSync(dirs.geracoes, 0o755); // como na instalação: o worker do Nginx atravessa geracoes, qualquer que seja o umask
+  fs.chmodSync(etc, 0o755);
   const legado = path.join(dirs.geracoes, 'legado-20261206T120000'); fs.mkdirSync(legado, { mode: 0o755 });
   fs.writeFileSync(path.join(legado, 'site.conf'), 'server {}\n', { mode: 0o644 });
   const link = path.join(etc, 'ativa'); fs.symlinkSync(legado, link);
@@ -35,7 +41,7 @@ async function preparado(base, opcoesNginx = {}, { comando, cfgExtra = {}, limit
     aws: { binario: '/usr/local/bin/aws', bucket: 'safework-hml-releases', conta: CONTA, regiao: 'sa-east-1', papel: PAPEL }, ...cfgExtra };
   const arquivo = path.join(etc, 'executor-nginx.json'); fs.writeFileSync(arquivo, JSON.stringify(cfgBruta), { mode: 0o644 });
   const cfg = EX.lerConfig(arquivo, { uid: process.getuid() });
-  const nginx = criarNginxSimulado(d, opcoesNginx);
+  const nginx = criarNginxSimulado(base, opcoesNginx);
   const chamadas = []; const timeouts = [];
   const a = { d, cfg, arquivo, nginx, chamadas, timeouts, legado, link };
   a.exec = (bin, args, op = {}) => {

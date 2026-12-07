@@ -50,12 +50,25 @@ function exigirPrivilegiado(p, uid) {
   exigir(st.uid === uid && (st.mode & 0o022) === 0, 'CONFIG_NAO_PRIVILEGIADA', `${p}: dono ou permissões não privilegiadas`);
 }
 
+// P4: o worker do Nginx (sem root) atravessa geracoes e todos os ancestrais até a raiz para ler o versao.json servido
+// por alias. Sem depender de qual usuário é o worker, cada diretório precisa de x para dono, grupo e outros (a travessia
+// não exige leitura). Nada é corrigido aqui; links já são recusados por exigirPrivilegiado.
+function exigirTravessiaDoNginx(geracoes) {
+  for (let d = geracoes; ; d = path.dirname(d)) {
+    let st;
+    try { st = fs.lstatSync(d); } catch { recusar('GERACAO_INACESSIVEL_AO_NGINX', `${d}: inacessível`); }
+    exigir(st.isDirectory() && (st.mode & 0o111) === 0o111, 'GERACAO_INACESSIVEL_AO_NGINX', `${d}: o worker do Nginx precisa atravessar (x para dono, grupo e outros)`);
+    if (path.dirname(d) === d) return;
+  }
+}
+
 function lerConfig(arquivo = CONFIG_PADRAO, { uid = 0 } = {}) {
   exigirPrivilegiado(arquivo, uid);
   let cfg;
   try { cfg = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { recusar('CONFIG_INVALIDA', 'configuração ilegível'); }
   exigir(cfg && typeof cfg === 'object' && Object.keys(cfg).sort(ordemBinaria).join(',') === CHAVES_CONFIG, 'CONFIG_INVALIDA', 'chaves da configuração');
   for (const d of [cfg.geracoes, cfg.manifestos, cfg.custodia, cfg.registros, path.dirname(cfg.link || '')]) exigirPrivilegiado(d, uid);
+  exigirTravessiaDoNginx(cfg.geracoes);
   exigir(typeof cfg.link === 'string' && path.isAbsolute(cfg.link), 'CONFIG_INVALIDA', 'link');
   exigir(cfg.bases && Object.keys(cfg.bases).sort(ordemBinaria).join(',') === 'painel,portal' && Object.values(cfg.bases).every((b) => typeof b === 'string' && path.isAbsolute(b)), 'CONFIG_INVALIDA', 'bases');
   exigir([cfg.nginx, cfg.systemctl].every((b) => typeof b === 'string' && path.isAbsolute(b)) && /^[a-z][a-z0-9.@-]*$/.test(cfg.servico || ''), 'CONFIG_INVALIDA', 'binários');

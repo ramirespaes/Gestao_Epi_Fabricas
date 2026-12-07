@@ -92,4 +92,15 @@ function criarNginxSimulado(base, { modos = ['normal'], atraso = 3, workers = 2,
   };
 }
 
-module.exports = { criarNginxSimulado };
+// Raiz de fixture que o worker do Nginx consegue atravessar até a raiz (/tmp e ancestrais com x para todos), como a
+// instalação real; o temporário do usuário (0700 no macOS, mkdtemp 0700) não serve. Removida ao fim do processo.
+const raizes = [];
+function raizAtravessavel(prefixo) {
+  const r = fs.mkdtempSync(path.join(fs.realpathSync('/tmp'), prefixo));
+  fs.chmodSync(r, 0o755);
+  if (raizes.length === 0) process.on('exit', () => { for (const d of raizes) fs.rmSync(d, { recursive: true, force: true }); });
+  raizes.push(r);
+  return r;
+}
+
+module.exports = { criarNginxSimulado, raizAtravessavel };

@@ -80,24 +80,69 @@ function conteudoDaGeracao({ selo, bases, geracoes, valores = {} }) {
 
 const manifestoDe = (arquivos) => Object.fromEntries(Object.keys(arquivos).sort(ordemBinaria).map((n) => [n, sha256(arquivos[n])]));
 
-/** Grava a geração (imutável). Já existente: só aceita se for idêntica; diferente é recusada. */
+// P4 — permissões. O lançador roda o executor com umask 077, então a geração fixa os próprios modos: o worker do Nginx
+// (sem root) lê o versao.json servido por alias e precisa atravessar os diretórios; as configurações são lidas só pelo
+// master (root). Modos exatos, conferidos também na reutilização e antes de apontar; divergência é recusada, sem reparo.
+const MODO_DIRETORIO = 0o755;
+const MODO_PUBLICO = 0o644;
+const MODO_CONFIGURACAO = 0o600;
+const PUBLICOS = new Set(['portal/versao.json', 'painel/versao.json']);
+const modoDoArquivo = (nome) => (PUBLICOS.has(nome) ? MODO_PUBLICO : MODO_CONFIGURACAO);
+
+// O diretório das gerações precisa ser atravessável pelo Nginx e não gravável por grupo ou outros.
+function exigirGeracoesAcessivel(geracoes) {
+  const st = fs.statSync(geracoes);
+  if (!st.isDirectory() || (st.mode & 0o001) === 0 || (st.mode & 0o022) !== 0) {
+    recusar('GERACAO_INACESSIVEL_AO_NGINX', `${geracoes}: precisa permitir travessia ao Nginx e não ter escrita de grupo ou outros`);
+  }
+}
+
+// Modo exato e mesmo dono do diretório das gerações em toda a árvore (links já são recusados por listar).
+function conferirPermissoes(dir) {
+  const dono = fs.statSync(path.dirname(dir)).uid;
+  const exigirModo = (rel, esperado) => {
+    const st = fs.lstatSync(path.join(dir, rel));
+    const atual = st.mode & 0o7777;
+    if (atual !== esperado || st.uid !== dono) recusar('GERACAO_PERMISSOES_INVALIDAS', `${rel || '.'}: modo ${atual.toString(8)}, esperado ${esperado.toString(8)} com o dono de ${path.dirname(dir)}`);
+  };
+  const visitar = (rel) => {
+    for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const nome = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) { exigirModo(nome, MODO_DIRETORIO); visitar(nome); } else exigirModo(nome, modoDoArquivo(nome));
+    }
+  };
+  exigirModo('', MODO_DIRETORIO);
+  visitar('');
+}
+
+/** Grava a geração (imutável). Já existente: só aceita se for idêntica e com os modos exigidos; diferente é recusada. */
 function prepararGeracao(opcoes) {
   const { dir, arquivos } = conteudoDaGeracao(opcoes);
   const manifesto = manifestoDe(arquivos);
+  exigirGeracoesAcessivel(path.dirname(dir));
   if (fs.existsSync(dir)) {
     if (fs.lstatSync(dir).isSymbolicLink()) recusar('GERACAO_DIVERGENTE', 'a geração existente é um link');
     const existentes = listar(dir);
     const iguais = existentes.join(',') === Object.keys(arquivos).sort(ordemBinaria).join(',') && existentes.every((n) => sha256(fs.readFileSync(path.join(dir, n))) === manifesto[n]);
     if (!iguais) recusar('GERACAO_DIVERGENTE', `a geração ${path.basename(dir)} já existe com outro conteúdo`);
+    conferirPermissoes(dir);
     return { dir, manifesto, reutilizada: true };
   }
   const tmp = `${dir}.preparo-${process.pid}`;
-  fs.mkdirSync(tmp, { recursive: false, mode: 0o755 });
+  fs.mkdirSync(tmp, { recursive: false, mode: MODO_DIRETORIO });
   try {
+    fs.chmodSync(tmp, MODO_DIRETORIO);
     for (const [nome, texto] of Object.entries(arquivos)) {
-      fs.mkdirSync(path.dirname(path.join(tmp, nome)), { recursive: true, mode: 0o755 });
-      fs.writeFileSync(path.join(tmp, nome), texto, { flag: 'wx', mode: 0o644 });
+      let sub = tmp;
+      for (const parte of path.posix.dirname(nome).split('/').filter((p) => p !== '.')) {
+        sub = path.join(sub, parte);
+        if (!fs.existsSync(sub)) { fs.mkdirSync(sub, { mode: MODO_DIRETORIO }); fs.chmodSync(sub, MODO_DIRETORIO); }
+      }
+      const fd = fs.openSync(path.join(tmp, nome), 'wx', modoDoArquivo(nome));
+      try { fs.writeFileSync(fd, texto); fs.fchmodSync(fd, modoDoArquivo(nome)); } finally { fs.closeSync(fd); }
     }
+    // Só é disponibilizada (rename) com todos os modos já conferidos.
+    conferirPermissoes(tmp);
     fs.renameSync(tmp, dir);
   } catch (falha) {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -119,6 +164,8 @@ function conferirGeracao({ dir, manifesto }) {
   const nomes = listar(dir);
   if (nomes.join(',') !== Object.keys(manifesto).sort(ordemBinaria).join(',')) recusar('GERACAO_DIVERGENTE', 'arquivos da geração diferentes do manifesto');
   for (const n of nomes) if (sha256(fs.readFileSync(path.join(dir, n))) !== manifesto[n]) recusar('GERACAO_DIVERGENTE', `${n} difere do manifesto`);
+  exigirGeracoesAcessivel(path.dirname(dir));
+  conferirPermissoes(dir);
 }
 
 const EXECUTOR = ['geracaoAtiva', 'apontar', 'testar', 'recarregar'];

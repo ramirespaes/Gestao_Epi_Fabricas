@@ -30,6 +30,8 @@ const BASES = { portal: '/var/www/safework/hml/portal-base', painel: '/var/www/s
 let base; let release; let seloBytes; let selo; let releaseSha256;
 const codigo = (fn, c) => assert.throws(fn, (e) => { assert.equal(e.codigo, c, e.message); return true; });
 const rejeita = (p, c) => assert.rejects(p, (e) => { assert.equal(e.codigo, c, e.message); return true; });
+// P4: como na instalação, o diretório das gerações é atravessável pelo Nginx (0755); o mkdtemp cria 0700.
+const diretorioDeGeracoes = (prefixo) => { const g = fs.mkdtempSync(path.join(base, prefixo)); fs.chmodSync(g, 0o755); return g; };
 const pedidoV3 = (extra = {}) => ({ versao: 3, escopo: 'frontend', repositorio: P.REPO, id: '123-1', commit: COMMIT, rotulo: ROTULO, releaseSha256,
   blobSha256: 'c'.repeat(64), seloCspSha256: sha(seloBytes), permitirAnterior: false, criadoEm: new Date().toISOString(), expiraEm: new Date(Date.now() + 600000).toISOString(), ...extra });
 
@@ -95,7 +97,7 @@ describe('CSP-03 — protocolo v3: o selo é transportado e vinculado à release
 });
 
 describe('CSP-03 — geração imutável do Nginx a partir do selo', () => {
-  const geracoes = () => fs.mkdtempSync(path.join(base, 'geracoes-'));
+  const geracoes = () => diretorioDeGeracoes('geracoes-');
 
   test('raízes, versão e as quatro políticas seladas apontam para a mesma identidade', () => {
     const { dir, arquivos } = AT.conteudoDaGeracao({ selo, bases: BASES, geracoes: '/etc/nginx/safework/geracoes', valores: VALORES });
@@ -142,7 +144,7 @@ describe('CSP-03 — ativação coordenada: nginx -t antes da recarga e recupera
       recarregar: async () => { const r = recarga.length ? recarga.shift() : true; log.push(`recarregar:${r}`); if (!r) throw new Error('reload'); },
     } };
   }
-  const preparada = () => AT.prepararGeracao({ selo, bases: BASES, geracoes: fs.mkdtempSync(path.join(base, 'gx-')), valores: VALORES });
+  const preparada = () => AT.prepararGeracao({ selo, bases: BASES, geracoes: diretorioDeGeracoes('gx-'), valores: VALORES });
 
   test('sucesso: aponta, testa e só então recarrega; devolve a anterior', async () => {
     const g = preparada(); const { log, e } = executor();
@@ -291,7 +293,7 @@ describe('CSP-03 — agente: selo obrigatório, ativação coordenada e recibo s
 
   test('falha do teste sem restauração comprovada é CRITICO no agente', async () => {
     const c = cenario();
-    const g = AT.prepararGeracao({ selo, bases: BASES, geracoes: fs.mkdtempSync(path.join(base, 'ag-')), valores: VALORES });
+    const g = AT.prepararGeracao({ selo, bases: BASES, geracoes: diretorioDeGeracoes('ag-'), valores: VALORES });
     let ativa = '/g/anterior'; let testes = 0;
     c.deps.prepararCsp = async () => g;
     c.deps.ativarCsp = async () => AT.ativarGeracao({ geracao: g, executor: {
