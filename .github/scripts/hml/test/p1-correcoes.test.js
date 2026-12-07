@@ -17,6 +17,7 @@ const EX = () => require(path.join(RAIZ, 'deploy/hml/nginx/executor-privilegiado
 const CL = () => require(path.join(RAIZ, 'deploy/hml/nginx/cliente-executor'));
 const IN = () => require(path.join(RAIZ, 'deploy/hml/nginx/instalacao-executor'));
 const LANCADOR = path.join(RAIZ, 'deploy/hml/nginx/lancador-executor.sh');
+const { criarNginxSimulado } = require('./apoio-proc-nginx');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const UID = process.getuid();
@@ -68,12 +69,15 @@ function ambiente({ nginxT = [] } = {}) {
     aws: { binario: '/usr/local/bin/aws', bucket: 'safework-hml-releases', conta: CONTA, regiao: 'sa-east-1', papel: PAPEL } };
   const arquivo = path.join(etc, 'executor-nginx.json'); fs.writeFileSync(arquivo, JSON.stringify(cfg), { mode: 0o644 });
   const chamadas = [];
+  // P4: a recarga passa pela barreira; o /proc simulado reage ao reload simulado.
+  const nginx = criarNginxSimulado(d);
   const exec = (bin, args) => {
     chamadas.push([bin, ...args].join(' '));
     if (bin === cfg.nginx) { const s = nginxT.length ? nginxT.shift() : 0; if (s === 'falha') throw new Error('nginx morto'); return { status: s }; }
+    if (args[0] === 'reload') nginx.aoRecarregar();
     return { status: 0 };
   };
-  return { d, cfg, arquivo, legado, link, chamadas, exec, ler: () => EX().lerConfig(arquivo, { uid: UID }) };
+  return { d, cfg, arquivo, legado, link, chamadas, exec, recarga: nginx.recarga, ler: () => EX().lerConfig(arquivo, { uid: UID }) };
 }
 const objetosDe = (r, pedido) => new Map([[`hml/pedidos/${pedido.id}.json`, JSON.stringify(pedido)], [`hml/blobs/${pedido.id}.json`, r.blob]]);
 
@@ -190,11 +194,11 @@ describe('Item 3 — custódia root e ausência de troca entre validação e uso
   });
   test('ciclo: ativar registra o anterior antes de apontar, nginx -t antes do reload; restaurar volta ao anterior registrado', async () => {
     const { a, cfg } = await preparado();
-    const r = await EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec });
+    const r = await EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec, recarga: a.recarga });
     assert.equal(r.ativa, path.join(cfg.geracoes, rel.normal.rotulo));
     assert.equal(JSON.parse(fs.readFileSync(path.join(cfg.registros, '900-1.anterior.json'))).geracao, a.legado);
     assert.deepEqual(a.chamadas, ['/usr/sbin/nginx -t', '/usr/bin/systemctl reload nginx']);
-    assert.deepEqual(await EX().executar(cfg, 'restaurar', { id: '900-1' }, { exec: a.exec }), { ativa: a.legado });
+    assert.deepEqual(await EX().executar(cfg, 'restaurar', { id: '900-1' }, { exec: a.exec, recarga: a.recarga }), { ativa: a.legado });
     assert.equal(fs.realpathSync(a.link), a.legado);
   });
   test('geração root alterada depois do preparo: ativar recusa antes de apontar', async () => {
@@ -205,7 +209,7 @@ describe('Item 3 — custódia root e ausência de troca entre validação e uso
   });
   test('anterior registrado adulterado: restaurar recusa sem apontar', async () => {
     const { a, cfg } = await preparado();
-    await EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec });
+    await EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec, recarga: a.recarga });
     a.chamadas.length = 0;
     fs.appendFileSync(path.join(a.legado, 'site.conf'), '# x\n');
     await recusa(() => EX().executar(cfg, 'restaurar', { id: '900-1' }, { exec: a.exec }), 'CSP_ANTERIOR_DIVERGENTE');
@@ -226,7 +230,7 @@ describe('Item 3 — custódia root e ausência de troca entre validação e uso
     const { a, cfg } = await preparado({ nginxT: ['falha'] });
     await assert.rejects(EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec }));
     assert.ok(fs.existsSync(path.join(cfg.registros, '900-1.anterior.json')));
-    await EX().executar(cfg, 'restaurar', { id: '900-1' }, { exec: a.exec });
+    await EX().executar(cfg, 'restaurar', { id: '900-1' }, { exec: a.exec, recarga: a.recarga });
     assert.equal(fs.realpathSync(a.link), a.legado);
   });
 });
@@ -236,7 +240,7 @@ describe('Item 4 — rollback retroativo', () => {
     const a = ambiente(); const cfg = a.ler();
     const ok = pedidoDe(rel.retro, { permitirAnterior: true });
     await EX().executar(cfg, 'preparar', { id: '900-1' }, { exec: a.exec, s3: s3De(objetosDe(rel.retro, ok)) });
-    assert.equal((await EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec })).ativa, path.join(cfg.geracoes, rel.retro.rotulo));
+    assert.equal((await EX().executar(cfg, 'ativar', { id: '900-1' }, { exec: a.exec, recarga: a.recarga })).ativa, path.join(cfg.geracoes, rel.retro.rotulo));
     const b = ambiente(); const cfgB = b.ler();
     await recusa(() => EX().executar(cfgB, 'preparar', { id: '900-1' }, { exec: b.exec, s3: s3De(objetosDe(rel.retro, pedidoDe(rel.retro))) }), 'RETROATIVO_BLOQUEADO');
   });

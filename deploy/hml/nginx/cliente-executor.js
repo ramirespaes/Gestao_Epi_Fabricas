@@ -11,6 +11,10 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const SUDO = '/usr/bin/sudo';
+// P4 B1: o executor encerra cada operação no próprio orçamento (ORCAMENTO_OPERACAO_MS), com folga para sudo e lançador;
+// estourado este prazo, o SIGTERM vai ao sudo, que o repassa, mas isso não prova o fim da operação: a trava do executor
+// fica e a resposta é EXECUTOR_SEM_RESPOSTA (estado incerto para o agente).
+const TEMPO_CLIENTE_MS = 120000;
 const CODIGO = /^[A-Z][A-Z0-9_]{0,63}$/;
 const recusar = (codigo) => { throw Object.assign(new Error(codigo), { codigo }); };
 const credenciaisDoAmbiente = () => ({ AccessKeyId: process.env.AWS_ACCESS_KEY_ID, SecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY, SessionToken: process.env.AWS_SESSION_TOKEN });
@@ -21,7 +25,7 @@ function criarClienteExecutor(csp, { spawn = (bin, argv, op) => spawnSync(bin, a
   if (typeof lancador !== 'string' || !path.isAbsolute(lancador) || path.normalize(lancador) !== lancador) recusar('EXECUTOR_INVALIDO');
   function chamar(op, args = {}, entrada = '') {
     const argv = ['-n', lancador, '--op', op, ...Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)])];
-    const r = spawn(SUDO, argv, { input: entrada, encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 });
+    const r = spawn(SUDO, argv, { input: entrada, encoding: 'utf8', timeout: TEMPO_CLIENTE_MS, maxBuffer: 64 * 1024 });
     const linhas = String((r && r.stdout) || '').split('\n').filter((l) => l.length > 0);
     let resposta = null;
     if (linhas.length === 1) { try { resposta = JSON.parse(linhas[0]); } catch { resposta = null; } }
@@ -43,4 +47,4 @@ function criarClienteExecutor(csp, { spawn = (bin, argv, op) => spawnSync(bin, a
   };
 }
 
-module.exports = { criarClienteExecutor, SUDO };
+module.exports = { criarClienteExecutor, SUDO, TEMPO_CLIENTE_MS };

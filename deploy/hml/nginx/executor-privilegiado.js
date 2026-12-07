@@ -110,7 +110,157 @@ function criarLeitorS3(aws, credenciais, { exec = (bin, argv, op) => spawnSync(b
   };
 }
 
-function executorLocal(cfg, exec) {
+// P4 — barreira da recarga. `systemctl reload` volta assim que `nginx -s reload` sinaliza o master, antes de a geração
+// nova estar em serviço (e mesmo que o master recuse a configuração). A recarga só é confirmada quando o mesmo master
+// (PID + início) tem um worker novo com todos os seus sockets de escuta e nenhum worker anterior mantém algum deles; os
+// anteriores terminam as conexões abertas sem interferência. Limitação: o descritor do socket de escuta é o indício de
+// que o worker pode aceitar conexões, não a prova de que aceita; a validação contra o Nginx real é etapa própria.
+// Falta ou incoerência de evidência em /proc = recarga não confirmada (falha fechada).
+const PRAZO_RECARGA_MS = 30000;
+const INTERVALO_RECARGA_MS = 50;
+const relogioMonotonico = () => Number(process.hrtime.bigint() / 1000000n);
+const esperarMs = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+// P4 B1 — ciclo de execução. Cada operação de apontamento termina dentro de ORCAMENTO_OPERACAO_MS (relógio monotônico),
+// antes de o cliente desistir (TEMPO_CLIENTE_MS); cada comando recebe só o que resta (no máximo LIMITE_COMANDO_MS) e é
+// morto com SIGKILL no limite. Comando morto ou reload sinalizado sem confirmação ainda pode produzir efeito tardio (o
+// pedido já está com o systemd): nenhuma outra recarga na mesma operação, e o marcador root .estado-incerto bloqueia
+// ativar e restaurar até intervenção. A trava nunca é liberada por tempo: um executor interrompido a deixa no lugar.
+const ORCAMENTO_OPERACAO_MS = 90000;
+const LIMITE_COMANDO_MS = 20000;
+const MARCADOR_INCERTO = '.estado-incerto';
+// Códigos com que a ativação já comprovou a geração anterior pelo nginx -t: não deixam estado incerto.
+const ANTERIOR_COMPROVADA = new Set(['NGINX_CONFIG_INVALIDA', 'NGINX_RECARGA_FALHOU', 'NGINX_ATIVACAO_FALHOU']);
+const executarComando = (bin, a, { timeout }) => spawnSync(bin, a, { stdio: 'ignore', timeout, killSignal: 'SIGKILL' });
+const terminouNormalmente = (r) => Boolean(r) && !r.error && !r.signal && Number.isInteger(r.status);
+// Falha do spawn antes de executar o binário (não encontrado, sem permissão): nada chegou a rodar.
+const naoExecutado = (r) => Boolean(r) && Boolean(r.error) && ['ENOENT', 'EACCES'].includes(r.error.code) && r.status === null && !r.signal;
+
+function criarOrcamento(relogio, { orcamentoMs = ORCAMENTO_OPERACAO_MS, comandoMs = LIMITE_COMANDO_MS } = {}) {
+  const inicio = relogio();
+  const restante = () => orcamentoMs - (relogio() - inicio);
+  const paraComando = () => { const r = Math.min(comandoMs, restante()); exigir(r > 0, 'ORCAMENTO_ESGOTADO'); return r; };
+  return { restante, paraComando };
+}
+
+function mainPidDoServico(cfg, timeout) {
+  const r = spawnSync(cfg.systemctl, ['show', '--property=MainPID', '--value', cfg.servico], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.min(5000, timeout), killSignal: 'SIGKILL' });
+  return terminouNormalmente(r) && r.status === 0 ? Number(String(r.stdout || '').trim()) : null;
+}
+
+// P4 B2 — leitura íntegra de /proc. Só o desaparecimento do processo (ENOENT/ESRCH) é tolerado; qualquer outro erro de
+// leitura propaga. Cada processo é lido como identidade → descritores → identidade: se mudou no meio (PID reutilizado),
+// o retrato é incoerente e não serve de prova. As duas tabelas (tcp e tcp6) são obrigatórias.
+const desapareceu = (e) => Boolean(e) && (e.code === 'ENOENT' || e.code === 'ESRCH');
+
+function sondaDoProc(raiz, leitor = fs) {
+  const caminho = (...partes) => path.join(raiz, ...partes.map(String));
+  // Identidade = PID + início (campo 22 do stat) + pai.
+  const identidade = (pid) => {
+    const st = leitor.readFileSync(caminho(pid, 'stat'), 'utf8');
+    const campos = st.slice(st.lastIndexOf(')') + 2).trim().split(/\s+/);
+    exigir(campos.length >= 20 && /^\d+$/.test(campos[1]) && /^\d+$/.test(campos[19]), 'PROC_INCOERENTE', `${pid}/stat`);
+    return { pid, ppid: Number(campos[1]), inicio: campos[19] };
+  };
+  const emEscuta = () => {
+    const inodes = new Set();
+    for (const t of ['tcp', 'tcp6']) {
+      const [cabecalho, ...linhas] = leitor.readFileSync(caminho('net', t), 'utf8').split('\n');
+      exigir(/\binode\b/.test(cabecalho || ''), 'PROC_INCOERENTE', `net/${t}`);
+      for (const linha of linhas) {
+        const c = linha.trim().split(/\s+/);
+        if (c[3] === '0A' && /^[1-9]\d*$/.test(c[9] || '')) inodes.add(c[9]);
+      }
+    }
+    return inodes;
+  };
+  const descritores = (pid) => {
+    const sockets = new Set();
+    for (const fd of leitor.readdirSync(caminho(pid, 'fd'))) {
+      let alvo;
+      try { alvo = leitor.readlinkSync(caminho(pid, 'fd', fd)); } catch (e) { if (desapareceu(e)) continue; throw e; }
+      const m = /^socket:\[(\d+)\]$/.exec(alvo);
+      if (m) sockets.add(m[1]);
+    }
+    return sockets;
+  };
+  // null = o processo terminou; { incoerente: true } = a identidade mudou durante a leitura.
+  const retrato = (pid) => {
+    let antes; let sockets = null; let depois;
+    try { antes = identidade(pid); } catch (e) { if (desapareceu(e)) return null; throw e; }
+    try { sockets = descritores(pid); } catch (e) { if (!desapareceu(e)) throw e; }
+    try { depois = identidade(pid); } catch (e) { if (desapareceu(e)) return null; throw e; }
+    if (depois.inicio !== antes.inicio || depois.ppid !== antes.ppid) return { incoerente: true };
+    exigir(sockets !== null, 'PROC_INCOERENTE', `${pid}: descritores ausentes com o processo vivo`);
+    return { ...antes, sockets };
+  };
+  const filhos = (ppid) => {
+    const lista = []; let incoerente = false;
+    for (const n of leitor.readdirSync(raiz)) {
+      if (!/^\d+$/.test(n)) continue;
+      let id;
+      try { id = identidade(Number(n)); } catch (e) { if (desapareceu(e)) continue; throw e; }
+      if (id.ppid !== ppid) continue;
+      const r = retrato(id.pid);
+      if (r === null) continue;
+      if (r.incoerente || r.inicio !== id.inicio) incoerente = true;
+      else lista.push(r);
+    }
+    return { lista, incoerente };
+  };
+  return { identidade, emEscuta, retrato, filhos };
+}
+
+// Retrato completo: master íntegro, sockets de escuta relevantes (iguais aos de antes da recarga, quando dados) e workers.
+function retratoDaRecarga(sonda, master, esperados) {
+  const m = sonda.retrato(master.pid);
+  exigir(m && !m.incoerente && m.inicio === master.inicio, 'MASTER_ALTERADO');
+  const escuta = sonda.emEscuta();
+  const relevantes = [...m.sockets].filter((i) => escuta.has(i)).sort(ordemBinaria);
+  exigir(relevantes.length > 0, 'PROC_INCOERENTE', 'master sem socket de escuta');
+  if (esperados) exigir(relevantes.join(',') === esperados.join(','), 'SOCKETS_ALTERADOS');
+  const { lista, incoerente } = sonda.filhos(master.pid);
+  return { relevantes, incoerente, workers: lista.map((w) => ({ chave: `${w.pid}:${w.inicio}`, escuta: relevantes.filter((i) => w.sockets.has(i)) })) };
+}
+
+async function recarregarComBarreira(cfg, comando, orcamento, { procRaiz = '/proc', mainPid = () => mainPidDoServico(cfg, orcamento.paraComando()), relogio = relogioMonotonico, esperar = esperarMs, leitor } = {}) {
+  const naoConfirmada = (m) => recusar('NGINX_RECARGA_NAO_CONFIRMADA', m);
+  // Depois de sinalizar o reload, toda falha deixa a possibilidade de efeito tardio.
+  const sinalizadaSemProva = (m) => { throw Object.assign(new ErroExecutor('NGINX_RECARGA_NAO_CONFIRMADA', m), { sinalizada: true }); };
+  const sonda = sondaDoProc(procRaiz, leitor);
+  let master; let antes; let anteriores;
+  try {
+    const pid = mainPid();
+    exigir(Number.isInteger(pid) && pid > 1, 'PROC_INCOERENTE', 'master não identificado');
+    master = sonda.identidade(pid);
+    antes = retratoDaRecarga(sonda, master);
+    exigir(!antes.incoerente, 'PROC_INCOERENTE', 'retrato incoerente antes da recarga');
+    anteriores = new Set(antes.workers.filter((w) => w.escuta.length > 0).map((w) => w.chave));
+    exigir(anteriores.size > 0, 'PROC_INCOERENTE', 'nenhum worker em escuta antes da recarga');
+  } catch (e) { naoConfirmada(`evidência insuficiente antes da recarga (${e.codigo || e.code || 'PROC_ILEGIVEL'})`); }
+  const r = comando(cfg.systemctl, ['reload', cfg.servico]);
+  // B3: só a falha do próprio spawn prova que nada foi executado. Qualquer outro resultado sem sucesso (código ≠ 0,
+  // sinal, timeout) pode ter sido precedido do sinal ao master: o efeito tardio fica possível.
+  if (naoExecutado(r)) recusar('NGINX_RECARGA_FALHOU', 'systemctl não executado; nada foi sinalizado');
+  if (!terminouNormalmente(r) || r.status !== 0) sinalizadaSemProva(`systemctl reload sem sucesso comprovado (${r && (r.signal || (r.error && r.error.code) || `saída ${r.status}`)}); a recarga pode ter sido sinalizada`);
+  const limite = relogio() + Math.min(PRAZO_RECARGA_MS, orcamento.restante());
+  for (;;) {
+    let atual;
+    try { atual = retratoDaRecarga(sonda, master, antes.relevantes); } catch (e) { sinalizadaSemProva(`evidência perdida durante a recarga (${e.codigo || e.code || 'PROC_ILEGIVEL'})`); }
+    if (!atual.incoerente) {
+      const novoCompleto = atual.workers.some((w) => !anteriores.has(w.chave) && w.escuta.length === atual.relevantes.length);
+      const anteriorEmEscuta = atual.workers.some((w) => anteriores.has(w.chave) && w.escuta.length > 0);
+      // B5: a prova só vale dentro do prazo e do orçamento; colhida depois deles, não é aceita.
+      if (novoCompleto && !anteriorEmEscuta && relogio() < limite && orcamento.restante() > 0) return;
+    }
+    if (relogio() >= limite) sinalizadaSemProva('a transição para a geração nova não foi comprovada no prazo');
+    await esperar(INTERVALO_RECARGA_MS);
+  }
+}
+
+function executorLocal(cfg, exec, fontesDaRecarga, orcamento) {
+  let mutou = false; let recargaIncerta = false;
+  const comando = (bin, a) => exec(bin, a, { timeout: orcamento.paraComando() });
   const filho = (p) => {
     try {
       exigir(typeof p === 'string' && path.isAbsolute(p) && path.dirname(p) === cfg.geracoes && GERACAO.test(path.basename(p)) && fs.realpathSync(p) === p && fs.lstatSync(p).isDirectory(), 'CAMINHO_NAO_PERMITIDO', p);
@@ -122,14 +272,46 @@ function executorLocal(cfg, exec) {
     geracaoAtiva: async () => filho(path.resolve(path.dirname(cfg.link), fs.readlinkSync(cfg.link))),
     apontar: async (dir) => {
       filho(dir);
+      mutou = true;
       const tmp = `${cfg.link}.novo-${process.pid}`;
       fs.rmSync(tmp, { force: true });
       fs.symlinkSync(dir, tmp);
       fs.renameSync(tmp, cfg.link);
     },
-    testar: async () => exec(cfg.nginx, ['-t']).status === 0,
-    recarregar: async () => { exigir(exec(cfg.systemctl, ['reload', cfg.servico]).status === 0, 'NGINX_RECARGA_FALHOU'); },
+    testar: async () => {
+      const r = comando(cfg.nginx, ['-t']);
+      exigir(terminouNormalmente(r), 'NGINX_TESTE_SEM_RESPOSTA');
+      return r.status === 0;
+    },
+    recarregar: async () => {
+      exigir(!recargaIncerta, 'NGINX_RECARGA_NAO_CONFIRMADA', 'há recarga desta operação sem confirmação; outra recarga disputaria o efeito tardio');
+      try { await recarregarComBarreira(cfg, comando, orcamento, fontesDaRecarga); } catch (e) { if (e.sinalizada) recargaIncerta = true; throw e; }
+    },
+    situacao: () => ({ mutou, recargaIncerta }),
   };
+}
+
+// B4 — durabilidade (como o escreverAtomico de ancora.js, com durabilidade exigida): arquivo sincronizado, nome final
+// criado por link (nunca sobrescreve) e diretório sincronizado. Qualquer falha, inclusive fsync não suportado, propaga.
+const ABRIR_DIRETORIO = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY || 0);
+function sincronizarDiretorio(dir) {
+  const fd = fs.openSync(dir, ABRIR_DIRETORIO);
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+
+function gravarEstadoIncerto(cfg, { op, id, codigo }) {
+  const final = path.join(cfg.registros, MARCADOR_INCERTO);
+  const temporario = `${final}.tmp-${process.pid}`;
+  fs.rmSync(temporario, { force: true });
+  const fd = fs.openSync(temporario, 'wx', 0o600);
+  try {
+    try {
+      fs.writeSync(fd, JSON.stringify({ op, id, codigo, pid: process.pid, em: new Date().toISOString() }));
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    fs.linkSync(temporario, final);
+  } finally { fs.rmSync(temporario, { force: true }); }
+  sincronizarDiretorio(cfg.registros);
 }
 
 const lerJson = (arq, codigo) => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return recusar(codigo); } };
@@ -178,12 +360,31 @@ async function preparar(cfg, { id }, { s3, agora }) {
   return { id, rotulo: pedido.rotulo, geracao: g.dir, reutilizada: false };
 }
 
-// Uma operação de apontamento por vez.
-async function comTrava(cfg, fn) {
+// Uma operação de apontamento por vez. A trava identifica a operação, fica durável antes de qualquer mutação e só é
+// removida pelo próprio processo ao terminar; com estado incerto pendente, nada aponta nem recarrega. Operação incerta:
+// o marcador durável vem antes de a trava sair; se ele não puder ser comprovado, a trava fica (nunca os dois ausentes).
+async function comTrava(cfg, { op, id }, local, fn) {
   const trava = path.join(cfg.registros, '.trava-executor');
   let fd;
   try { fd = fs.openSync(trava, 'wx', 0o600); } catch { recusar('EXECUTOR_OCUPADO'); }
-  try { return await fn(); } finally { fs.closeSync(fd); fs.rmSync(trava, { force: true }); }
+  let manterTrava = false;
+  try {
+    try {
+      fs.writeSync(fd, JSON.stringify({ op, id, pid: process.pid, em: new Date().toISOString() }));
+      fs.fsyncSync(fd);
+      sincronizarDiretorio(cfg.registros);
+    } catch { recusar('TRAVA_NAO_DURAVEL', 'a trava não pôde ser sincronizada; nada foi alterado'); }
+    exigir(!fs.existsSync(path.join(cfg.registros, MARCADOR_INCERTO)), 'NGINX_ESTADO_INCERTO_PENDENTE', 'estado incerto de operação anterior aguardando intervenção');
+    try { return await fn(); } catch (e) {
+      const { mutou, recargaIncerta } = local.situacao();
+      if (recargaIncerta || (mutou && !ANTERIOR_COMPROVADA.has(e && e.codigo))) {
+        try { gravarEstadoIncerto(cfg, { op, id, codigo: (e && e.codigo) || 'EXECUTOR_FALHOU' }); } catch { manterTrava = true; }
+      }
+      throw e;
+    }
+  } finally {
+    try { fs.closeSync(fd); } finally { if (!manterTrava) fs.rmSync(trava, { force: true }); }
+  }
 }
 
 async function ativar(cfg, { id }, { local, agora }) {
@@ -192,7 +393,7 @@ async function ativar(cfg, { id }, { local, agora }) {
   exigir(Date.parse(r.expiraEm) > agora(), 'PEDIDO_EXPIRADO');
   const dir = local.filho(path.join(cfg.geracoes, r.rotulo));
   exigir(dir === r.geracao, 'REGISTRO_INVALIDO');
-  return comTrava(cfg, async () => {
+  return comTrava(cfg, { op: 'ativar', id }, local, async () => {
     AT.conferirGeracao({ dir, manifesto: r.manifesto });
     const anterior = await local.geracaoAtiva();
     gravarUnico(path.join(cfg.registros, `${id}.anterior.json`), JSON.stringify({ geracao: anterior, manifestoSha256: hashDiretorio(anterior) }), 'ANTERIOR_DIVERGENTE');
@@ -203,15 +404,18 @@ async function ativar(cfg, { id }, { local, agora }) {
 async function restaurar(cfg, { id }, { local }) {
   const a = lerJson(path.join(cfg.registros, `${id}.anterior.json`), 'ANTERIOR_AUSENTE');
   local.filho(a.geracao);
-  return comTrava(cfg, async () => {
+  return comTrava(cfg, { op: 'restaurar', id }, local, async () => {
     exigir(HEX64.test(a.manifestoSha256 || '') && hashDiretorio(a.geracao) === a.manifestoSha256, 'CSP_ANTERIOR_DIVERGENTE', 'conteúdo do anterior diferente do registrado');
     await AT.restaurarGeracao({ anterior: a.geracao, executor: local });
     return { ativa: a.geracao };
   });
 }
 
-async function executar(cfg, op, args, { exec = (bin, a) => spawnSync(bin, a, { stdio: 'ignore', timeout: 60000 }), s3, agora = Date.now } = {}) {
-  const local = executorLocal(cfg, exec);
+// `recarga` só troca as fontes de evidência e os limites (testes); a barreira, o orçamento e o marcador sempre valem, e
+// `principal` não repassa nada disso.
+async function executar(cfg, op, args, { exec = executarComando, s3, agora = Date.now, recarga = {} } = {}) {
+  const { procRaiz, mainPid, relogio = relogioMonotonico, esperar, leitor, limites } = recarga;
+  const local = executorLocal(cfg, exec, { procRaiz, mainPid, relogio, esperar, leitor }, criarOrcamento(relogio, limites));
   try {
     if (op === 'estado') {
       const geracao = await local.geracaoAtiva();
@@ -256,4 +460,5 @@ async function principal(argv) {
 // Rejeição só se a própria resposta de erro falhar: sai com erro, sem resposta (o cliente recusa).
 if (require.main === module) principal(process.argv.slice(2)).catch(() => { process.exitCode = 1; });
 
-module.exports = { lerConfig, lerArgumentos, executar, criarLeitorS3, autorizarExecucao, principal, HOMOLOGACAO_APROVADA, CONFIG_PADRAO, OPERACOES, ErroExecutor };
+module.exports = { lerConfig, lerArgumentos, executar, criarLeitorS3, autorizarExecucao, principal, HOMOLOGACAO_APROVADA, CONFIG_PADRAO, OPERACOES, ErroExecutor,
+  ORCAMENTO_OPERACAO_MS, LIMITE_COMANDO_MS };

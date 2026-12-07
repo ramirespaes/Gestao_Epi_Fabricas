@@ -26,6 +26,8 @@ const compararComoTexto = (a, b) => { const x = String(a); const y = String(b); 
 const CAMINHOS_SENSIVEIS = ['/.env', '/.git/config', '/.releases/', '/estado.json'];
 const STATUS_DE_NEGACAO = new Set([403, 404, 410]);
 const MAX_DETALHES = 5;
+const TENTATIVAS_TRANSPORTE = 2;
+const QUEDAS_DE_CONEXAO = new Set(['UND_ERR_SOCKET', 'UND_ERR_CLOSED', 'ECONNRESET', 'EPIPE']);
 
 class ErroVerificacao extends Error {
   constructor(codigo, mensagem) {
@@ -185,12 +187,20 @@ async function verificarPublicacao({ baseUrl, tipo, versaoEsperada, manifesto = 
   if (tipo !== 'estatico' && tipo !== 'api') throw entrada('tipo precisa ser estatico ou api');
   const base = url.origin;
 
+  // Conexão nova por pedido: no reload do Nginx os workers antigos fecham as conexões keep-alive, e reaproveitá-las
+  // reprovaria uma publicação correta. Só a queda da conexão ganha mais uma tentativa; resposta HTTP e timeout, nunca.
+  // O prazo é um só por URL: a nova tentativa usa o que sobrou dele.
   const pedir = async (caminho) => {
-    try {
-      const resposta = await fetchImpl(`${base}${caminho}`, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), credentials: 'omit' });
-      return { status: resposta.status, headers: resposta.headers, corpo: Buffer.from(await resposta.arrayBuffer()) };
-    } catch (falha) {
-      return { erro: `${falha.name || 'Erro'}: ${falha.message}`.slice(0, 120) };
+    const prazo = AbortSignal.timeout(timeoutMs);
+    for (let tentativa = 1; ; tentativa += 1) {
+      try {
+        const resposta = await fetchImpl(`${base}${caminho}`, { redirect: 'manual', signal: prazo, credentials: 'omit', headers: { connection: 'close' } });
+        return { status: resposta.status, headers: resposta.headers, corpo: Buffer.from(await resposta.arrayBuffer()) };
+      } catch (falha) {
+        const codigo = falha && falha.cause && falha.cause.code;
+        if (tentativa < TENTATIVAS_TRANSPORTE && QUEDAS_DE_CONEXAO.has(codigo)) continue;
+        return { erro: `${falha.name || 'Erro'}: ${falha.message}${codigo ? ` (${codigo})` : ''}`.slice(0, 120) };
+      }
     }
   };
   const verificacoes = [];
