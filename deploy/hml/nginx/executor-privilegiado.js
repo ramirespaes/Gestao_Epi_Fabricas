@@ -22,7 +22,8 @@ const { verificarSelo } = require('../csp/selo-csp');
 const { hashDiretorio } = require('../cd/recuperacao-csp');
 
 const CONFIG_PADRAO = '/etc/safework/executor-nginx.json';
-const HOMOLOGACAO_APROVADA = null;
+// HML AWS: homologação P4 GREEN do commit 9a24a232 (03-evidencias/P4-V9-ENCERRAMENTO-20261207/RELATORIO-FINAL-P4.md, sha256 9cc63997).
+const HOMOLOGACAO_APROVADA = 'HML-AWS-P4-9a24a23-20261207';
 
 class ErroExecutor extends Error {
   constructor(codigo, mensagem) { super(mensagem || codigo); this.name = 'ErroExecutor'; this.codigo = codigo; }
@@ -451,15 +452,60 @@ async function executar(cfg, op, args, { exec = executarComando, s3, agora = Dat
 
 const lerStdin = () => { try { return fs.readFileSync(0, 'utf8'); } catch { return ''; } };
 
-async function principal(argv) {
+// P6 — pedido pela conexão do socket local (unidade safework-executor-nginx, ExecStart fixo com --via-unidade): linha 1,
+// a lista de argumentos (validada depois pelo mesmo lerArgumentos); linha 2, só no preparar, a credencial temporária.
+// Tamanho, número de linhas e prazo limitados; o pedido nunca vira argv, ambiente, arquivo ou registro.
+const VIA_UNIDADE = '--via-unidade';
+const LIMITE_PEDIDO = 16 * 1024;
+const PRAZO_PEDIDO_MS = 5000;
+const MAX_ARGUMENTOS = 16;
+
+function interpretarPedido(texto) {
+  exigir(texto.endsWith('\n') && !/[\r\0]/.test(texto), 'PEDIDO_INVALIDO', 'formato do pedido');
+  const linhas = texto.slice(0, -1).split('\n');
+  exigir(linhas.length <= 2 && linhas.every((l) => l.length > 0), 'PEDIDO_INVALIDO', 'linhas do pedido');
+  let argv;
+  try { argv = JSON.parse(linhas[0]); } catch { recusar('PEDIDO_INVALIDO', 'lista de argumentos ilegível'); }
+  exigir(Array.isArray(argv) && argv.length <= MAX_ARGUMENTOS && argv.every((a) => typeof a === 'string'), 'PEDIDO_INVALIDO', 'lista de argumentos');
+  return { argv, credencial: linhas.length === 2 ? linhas[1] : null };
+}
+
+function lerPedido(entrada, { limite = LIMITE_PEDIDO, prazoMs = PRAZO_PEDIDO_MS } = {}) {
+  return new Promise((resolve, reject) => {
+    const partes = []; let total = 0; let fim = false;
+    const terminar = (erro, texto) => {
+      if (fim) return;
+      fim = true; clearTimeout(prazo);
+      if (erro) { entrada.destroy(); reject(erro); return; }
+      try { resolve(interpretarPedido(texto)); } catch (e) { reject(e); }
+    };
+    const prazo = setTimeout(() => terminar(new ErroExecutor('PEDIDO_INVALIDO', 'prazo do pedido esgotado')), prazoMs);
+    entrada.on('data', (b) => {
+      total += b.length;
+      if (total > limite) terminar(new ErroExecutor('PEDIDO_INVALIDO', 'pedido acima do limite'));
+      else partes.push(b);
+    });
+    entrada.on('end', () => terminar(null, Buffer.concat(partes).toString('utf8')));
+    entrada.on('error', () => terminar(new ErroExecutor('PEDIDO_INVALIDO', 'conexão interrompida')));
+  });
+}
+
+function exigirCredencialDoPedido(op, credencial) {
+  exigir((op === 'preparar') === (credencial !== null), 'PEDIDO_INVALIDO', 'credencial só no preparar, e obrigatória nele');
+}
+
+async function principal(argv, { entrada = process.stdin } = {}) {
   try {
     exigir(typeof process.getuid === 'function' && process.getuid() === 0, 'EXECUTOR_SEM_PRIVILEGIO');
+    const viaUnidade = argv.length === 1 && argv[0] === VIA_UNIDADE;
+    const pedido = viaUnidade ? await lerPedido(entrada) : { argv, credencial: null };
     const cfg = lerConfig(CONFIG_PADRAO);
     autorizarExecucao(cfg);
-    const { op, args } = lerArgumentos(argv);
+    const { op, args } = lerArgumentos(pedido.argv);
+    if (viaUnidade) exigirCredencialDoPedido(op, pedido.credencial);
     let s3;
     if (op === 'preparar') {
-      let cred; try { cred = JSON.parse(lerStdin()); } catch { recusar('CREDENCIAL_TEMPORARIA_OBRIGATORIA'); }
+      let cred; try { cred = JSON.parse(viaUnidade ? pedido.credencial : lerStdin()); } catch { recusar('CREDENCIAL_TEMPORARIA_OBRIGATORIA'); }
       s3 = criarLeitorS3(cfg.aws, cred);
     }
     process.stdout.write(`${JSON.stringify({ ok: true, resultado: await executar(cfg, op, args, { s3 }) })}\n`);
@@ -474,4 +520,4 @@ async function principal(argv) {
 if (require.main === module) principal(process.argv.slice(2)).catch(() => { process.exitCode = 1; });
 
 module.exports = { lerConfig, lerArgumentos, executar, criarLeitorS3, autorizarExecucao, principal, HOMOLOGACAO_APROVADA, CONFIG_PADRAO, OPERACOES, ErroExecutor,
-  ORCAMENTO_OPERACAO_MS, LIMITE_COMANDO_MS };
+  ORCAMENTO_OPERACAO_MS, LIMITE_COMANDO_MS, lerPedido, exigirCredencialDoPedido, LIMITE_PEDIDO, PRAZO_PEDIDO_MS };

@@ -1,0 +1,25 @@
+# P6 — instância root do executor do Nginx, uma por conexão no socket. Destino: /etc/systemd/system/
+# safework-executor-nginx@.service. ExecStart fixo: o lançador confere o pacote fechado e inicia o executor com --via-unidade;
+# o pedido (lista de argumentos e, no preparar, a credencial temporária) chega pela conexão, nunca por argv ou ambiente.
+# RuntimeMaxSec + TimeoutStopSec terminam antes do prazo do cliente (120 s): quando o agente conclui "sem resposta", a
+# instância já não age. Interrompida, a trava do executor fica (nunca é liberada por tempo).
+[Unit]
+Description=SafeWork CD HML - executor privilegiado do Nginx (uma operação por conexão)
+CollectMode=inactive-or-failed
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh --via-unidade
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=110
+TimeoutStopSec=5
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes

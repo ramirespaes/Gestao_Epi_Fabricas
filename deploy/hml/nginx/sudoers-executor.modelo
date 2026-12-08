@@ -1,3 +1,0 @@
-# P1 — único comando privilegiado do agente de CD (instalar em /etc/sudoers.d/ com visudo -c; root:root 0440).
-Defaults:safework-cd env_reset
-safework-cd ALL=(root) NOPASSWD: /opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh

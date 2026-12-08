@@ -31,7 +31,15 @@ describe('documentação e invariantes do CD de homologação', () => {
       const rel = path.relative(REPO, abs);
       assert.doesNotMatch(texto, /\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}/, `${rel}: credencial`);
       if (rel.endsWith('.js') && !rel.includes('/test/')) {
-        assert.doesNotMatch(texto, /\b(?:scp|sftp|rsync)\b|aws\s+s3|ssh\s+-|require\(['"]node:(?:net|dgram|tls)['"]\)/, `${rel}: transmissão`);
+        // P6: única exceção, a ponte do agente ao socket local (AF_UNIX) do executor: node:net só para uma conexão por
+        // caminho absoluto (sem host nem porta), conferida também em p6-socket-executor.test.js.
+        const ponteLocal = rel === path.join('deploy', 'hml', 'nginx', 'ponte-executor.js');
+        if (ponteLocal) {
+          assert.equal(texto.split('net.createConnection(').length, 2, `${rel}: uma única conexão`);
+          assert.match(texto, /net\.createConnection\(socket\)/, `${rel}: conexão só pelo caminho do socket`);
+          assert.doesNotMatch(texto, /\b(?:port|host)\s*:|\.listen\(|require\(['"]node:(?:dgram|tls|http|https)['"]\)/, `${rel}: transmissão`);
+        }
+        assert.doesNotMatch(texto, ponteLocal ? /\b(?:scp|sftp|rsync)\b|aws\s+s3|ssh\s+-/ : /\b(?:scp|sftp|rsync)\b|aws\s+s3|ssh\s+-|require\(['"]node:(?:net|dgram|tls)['"]\)/, `${rel}: transmissão`);
       }
     }
   });

@@ -12,7 +12,7 @@ Não é um instalador automático. Executá-lo exige autorização específica p
 
 **O que não cobre:**
 
-- pacote fechado (`/opt/safework/executor-nginx` e manifesto), sudoers e configuração do Nginx, que têm procedimentos próprios;
+- pacote fechado (`/opt/safework/executor-nginx` e manifesto), unidades systemd do executor (seção C.3) e configuração do Nginx, que têm procedimentos próprios. Não há regra de sudoers: o agente só conecta no socket local da unidade;
 - bases dos componentes, que pertencem ao instalador de releases;
 - remoção ou reparo de gerações. Isso é do runbook de recuperação manual (v2, seções 2 e 5).
 
@@ -199,17 +199,36 @@ O bloco exige que `extras-raiz.txt`, `publicos-indevidos.txt` e `extras-nginx.tx
 
 Em instalação existente, gerações com modos diferentes dos exigidos **não** são reparadas aqui: veja o runbook v2, seção 5.
 
-**C.3. Verificação pelo próprio executor** (`--op estado`, com o pacote fechado já instalado):
+**C.3. Unidades do executor e verificação pelo próprio executor** (`--op estado`, com o pacote fechado já instalado).
+
+As unidades vêm dos modelos `deploy/hml/nginx/systemd/` renderizados por `renderizarUnidadesExecutor` (recusa qualquer desvio) para o usuário do agente (`AGENTE`; na HML, `safework-deploy`, sem outros membros no grupo). `D` é a árvore `deploy/` do commit aprovado (cópia de instalação, dono root). O socket é local (AF_UNIX), sem porta de rede.
 
 ```sh
 set -eu
+AGENTE=safework-deploy
+D=/caminho/da/copia/do/commit/aprovado
+[ -z "$(getent group "$AGENTE" | cut -d: -f4)" ] || { echo "INTERROMPER: grupo do agente com outros membros"; exit 1; }
+GID_AGENTE=$(getent group "$AGENTE" | cut -d: -f3)
+[ -n "$GID_AGENTE" ] && [ "$(getent passwd | awk -F: -v g="$GID_AGENTE" '$4 == g { print $1 }')" = "$AGENTE" ] || { echo "INTERROMPER: outro usuário com o grupo do agente como primário"; exit 1; }
+/usr/bin/node -e '
+const IN = require(process.argv[1] + "/deploy/hml/nginx/instalacao-executor.js"); const fs = require("fs");
+const r = IN.renderizarUnidadesExecutor({ socket: fs.readFileSync(process.argv[1] + "/" + IN.UNIDADE_SOCKET_MODELO, "utf8"), servico: fs.readFileSync(process.argv[1] + "/" + IN.UNIDADE_SERVICO_MODELO, "utf8") }, process.argv[2]);
+fs.writeFileSync("/etc/systemd/system/safework-executor-nginx.socket", r.socket, { mode: 0o644, flag: "wx" });
+fs.writeFileSync("/etc/systemd/system/safework-executor-nginx@.service", r.servico, { mode: 0o644, flag: "wx" });' "$D" "$AGENTE"
+systemctl daemon-reload
+systemctl enable --now safework-executor-nginx.socket
+stat -c '%U:%G %a %F' /run/safework-executor-nginx /run/safework-executor-nginx/executor.sock > "$EV/socket.txt"
+[ "$(cat "$EV/socket.txt")" = "root:root 755 directory
+root:$AGENTE 660 socket" ] || { echo "INTERROMPER: dono ou modo do socket"; exit 1; }
+[ -z "$(ls /etc/sudoers.d | grep -i executor || true)" ] || { echo "INTERROMPER: regra de sudoers do executor presente"; exit 1; }
+
 L=/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh
 ESPERADO='{"ok":false,"codigo":"EXECUTOR_NGINX_NAO_HOMOLOGADO"}'
 if (cd /tmp && "$L" --op estado) > "$EV/op-estado.json" 2> "$EV/op-estado.err"; then
   echo "INTERROMPER: executor aceitou operação real"; exit 1
 else codigo=$?; fi
 [ "$codigo" -eq 1 ] && [ "$(cat "$EV/op-estado.json")" = "$ESPERADO" ] && [ ! -s "$EV/op-estado.err" ] || { echo "INTERROMPER: resposta do executor divergente"; exit 1; }
-if sudo -u safework-cd sudo -n "$L" --op estado > "$EV/op-estado-agente.json" 2> "$EV/op-estado-agente.err"; then
+if (cd /tmp && sudo -u "$AGENTE" env -i /usr/bin/node "$D/deploy/hml/nginx/ponte-executor.js" /run/safework-executor-nginx/executor.sock --op estado < /dev/null) > "$EV/op-estado-agente.json" 2> "$EV/op-estado-agente.err"; then
   echo "INTERROMPER: executor aceitou operação pelo agente"; exit 1
 else codigo=$?; fi
 [ "$codigo" -eq 1 ] && [ "$(cat "$EV/op-estado-agente.json")" = "$ESPERADO" ] && [ ! -s "$EV/op-estado-agente.err" ] || { echo "INTERROMPER: resposta pelo agente divergente"; exit 1; }
@@ -220,12 +239,12 @@ O `principal` confere a configuração e a cadeia (`lerConfig`) **antes** da hom
 
 | Resposta | Significado |
 |---|---|
-| `{"ok":false,"codigo":"EXECUTOR_NGINX_NAO_HOMOLOGADO"}` | **esperado** com o pacote oficial (`HOMOLOGACAO_APROVADA = null`): configuração e cadeia **aceitas**, execução real corretamente bloqueada |
+| `{"ok":false,"codigo":"EXECUTOR_NGINX_NAO_HOMOLOGADO"}` | **esperado**: configuração e cadeia **aceitas**, execução real corretamente bloqueada. O pacote oficial traz `HOMOLOGACAO_APROVADA = 'HML-AWS-P4-9a24a23-20261207'` (homologação P4 da HML); na instalação, `homologacao` da configuração root fica com um valor provisório diferente (por exemplo `PENDENTE-ATIVACAO`), e a identidade aprovada só entra nela na ativação, com autorização própria |
 | `CONFIG_NAO_PRIVILEGIADA`, `CONFIG_INVALIDA` ou `GERACAO_INACESSIVEL_AO_NGINX` | divergência de instalação: interromper (seção D) |
 | `PACOTE_NAO_PROTEGIDO`, `PACOTE_DIVERGENTE` ou `EXECUTOR_SEM_PRIVILEGIO` | problema do pacote ou do usuário, fora deste procedimento: interromper |
 | `{"ok":true,…}` | só possível com uma homologação aprovada no código e igual à configuração. Numa instalação nova sem o link `ativa`, `estado` não tem geração para ler: a criação da geração inicial é etapa própria |
 
-O segundo comando do bloco passa pelo usuário do agente e pelo sudoers, exigindo o mesmo código de saída e o mesmo JSON. Nenhum `tee` mascara recusas.
+O segundo comando do bloco passa pelo usuário do agente, pela ponte e pelo socket da unidade (instância root com `ExecStart` fixo), exigindo o mesmo código de saída e o mesmo JSON. Outro usuário não conecta (socket 0660, `root:<agente>`). Nenhum `tee` mascara recusas.
 
 **C.4. Evidência:**
 

@@ -99,10 +99,16 @@ describe('Executor — garantias da P1 mantidas (configuração privilegiada, bl
     fs.writeFileSync(a.arquivo, JSON.stringify({ ...a.cfg, entradas: '/tmp' }));
     assert.throws(() => a.ler(), (e) => e.codigo === 'CONFIG_INVALIDA');
   });
-  test('execução real bloqueada: sem homologação aprovada no código o auxiliar recusa; o cliente recusa sem homologação', () => {
-    assert.equal(EX().HOMOLOGACAO_APROVADA, null);
-    assert.throws(() => EX().autorizarExecucao(ambiente().ler()), (e) => e.codigo === 'EXECUTOR_NGINX_NAO_HOMOLOGADO');
-    assert.throws(() => CL().criarClienteExecutor({}), (e) => e.codigo === 'EXECUTOR_NGINX_NAO_HOMOLOGADO');
+  test('execução real só com a homologação da HML aprovada no código e idêntica na configuração; o cliente recusa sem homologação', () => {
+    const aprovada = 'HML-AWS-P4-9a24a23-20261207';
+    const naoHomologado = (e) => e.codigo === 'EXECUTOR_NGINX_NAO_HOMOLOGADO';
+    assert.equal(EX().HOMOLOGACAO_APROVADA, aprovada);
+    assert.throws(() => EX().autorizarExecucao(ambiente().ler()), naoHomologado);
+    for (const homologacao of ['ENSAIO', 'P4-VM-HML-VAL-ENSAIO-20261206', ` ${aprovada}`, `${aprovada} `, aprovada.toLowerCase(), '', null, undefined]) {
+      assert.throws(() => EX().autorizarExecucao({ homologacao }), naoHomologado, String(homologacao));
+    }
+    assert.doesNotThrow(() => EX().autorizarExecucao({ homologacao: aprovada }));
+    assert.throws(() => CL().criarClienteExecutor({}), naoHomologado);
   });
 });
 
@@ -251,7 +257,7 @@ describe('Item 4 — rollback retroativo', () => {
 });
 
 describe('Item 5 — código de saída do executor', () => {
-  const csp = { executorHomologado: 'ENSAIO', executor: { lancador: '/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh' } };
+  const csp = { executorHomologado: 'ENSAIO', executor: { socket: '/run/safework-executor-nginx/executor.sock' } };
   const resposta = (obj) => `${JSON.stringify(obj)}\n`;
   const cliente = (r) => CL().criarClienteExecutor(csp, { spawn: () => r, credenciais: () => ({ AccessKeyId: 'A', SecretAccessKey: 'B', SessionToken: 'C' }) });
   test('só exit 0 com uma linha ok:true e resultado objeto confirma a operação', () => {
@@ -273,20 +279,20 @@ describe('Item 5 — código de saída do executor', () => {
     assert.throws(() => cliente({ status: 1, signal: null, stdout: resposta({ ok: false, codigo: 'NGINX_CONFIG_INVALIDA' }) }).ativar({ id: '900-1' }), (e) => e.codigo === 'NGINX_CONFIG_INVALIDA');
     assert.throws(() => cliente({ status: 1, signal: null, stdout: resposta({ ok: false, codigo: 'x; rm -rf' }) }).ativar({ id: '900-1' }), (e) => e.codigo === 'EXECUTOR_FALHOU');
   });
-  test('credenciais só pelo stdin; argv só com o lançador fixo e o ID', () => {
+  test('credenciais só pelo stdin; argv só com a ponte fixa, o socket e o ID', () => {
     const vistos = [];
     const c = CL().criarClienteExecutor(csp, { spawn: (bin, argv, op) => { vistos.push({ bin, argv, input: op.input }); return { status: 0, signal: null, stdout: resposta({ ok: true, resultado: { rotulo: 'x' } }) }; },
       credenciais: () => ({ AccessKeyId: 'ASIAEXEMPLO', SecretAccessKey: 'segredo-exemplo', SessionToken: 'token-exemplo' }) });
     c.preparar({ id: '900-1' });
-    assert.deepEqual([vistos[0].bin, ...vistos[0].argv], ['/usr/bin/sudo', '-n', '/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh', '--op', 'preparar', '--id', '900-1']);
+    assert.deepEqual([vistos[0].bin, ...vistos[0].argv], [process.execPath, CL().PONTE, '/run/safework-executor-nginx/executor.sock', '--op', 'preparar', '--id', '900-1']);
     assert.ok(vistos[0].input.includes('segredo-exemplo'));
     c.ativar({ id: '900-1' });
     assert.equal(vistos[1].input, '', 'credenciais só no preparar');
-    assert.throws(() => CL().criarClienteExecutor({ ...csp, executor: { lancador: 'relativo.sh' } }), (e) => e.codigo === 'EXECUTOR_INVALIDO');
+    assert.throws(() => CL().criarClienteExecutor({ ...csp, executor: { socket: 'relativo.sock' } }), (e) => e.codigo === 'EXECUTOR_INVALIDO');
   });
 });
 
-describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudoers)', () => {
+describe('Item 1 — cadeia executada como root (lançador, pacote fechado, unidade do socket)', () => {
   // Pacote sintético: o "auxiliar" só registra que foi carregado e o ambiente que recebeu.
   function pacote() {
     const d = fs.mkdtempSync(path.join(base, 'pkg-'));
@@ -381,19 +387,11 @@ describe('Item 1 — cadeia executada como root (lançador, pacote fechado, sudo
     assert.match(texto, /exec "\$ENV_BIN" -i "\$NODE"/);
     assert.ok(p);
   });
-  test('sudoers: só o lançador, sem SETENV, sem Node/nginx/systemctl diretos e com env_reset', () => {
-    const { validarSudoers, SUDOERS_MODELO } = IN();
-    const modelo = fs.readFileSync(path.join(RAIZ, SUDOERS_MODELO), 'utf8');
-    assert.doesNotThrow(() => validarSudoers(modelo));
-    for (const ruim of [
-      modelo.replace('NOPASSWD:', 'NOPASSWD:SETENV:'),
-      `${modelo}safework-cd ALL=(root) NOPASSWD: /usr/bin/node\n`,
-      `${modelo}safework-cd ALL=(root) NOPASSWD: /usr/sbin/nginx -t\n`,
-      `${modelo}safework-cd ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx\n`,
-      `${modelo}Defaults:safework-cd env_keep += "NODE_OPTIONS"\n`,
-      `${modelo}Defaults:safework-cd !env_reset\n`,
-      modelo.replace('/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh', '/opt/safework/executor-nginx/*'),
-    ]) assert.throws(() => validarSudoers(ruim), (e) => e.codigo === 'SUDOERS_INVALIDO', ruim);
+  test('P6: o lançador é iniciado só pela unidade do socket, com ExecStart fixo (sem sudoers)', () => {
+    const { renderizarUnidadesExecutor, UNIDADE_SOCKET_MODELO, UNIDADE_SERVICO_MODELO, LANCADOR_INSTALADO } = IN();
+    const r = renderizarUnidadesExecutor({ socket: fs.readFileSync(path.join(RAIZ, UNIDADE_SOCKET_MODELO), 'utf8'), servico: fs.readFileSync(path.join(RAIZ, UNIDADE_SERVICO_MODELO), 'utf8') }, 'safework-deploy');
+    assert.equal(r.servico.split('\n').filter((l) => l.startsWith('ExecStart=')).join('|'), `ExecStart=${LANCADOR_INSTALADO} --via-unidade`);
+    assert.equal(fs.existsSync(path.join(RAIZ, 'deploy/hml/nginx/sudoers-executor.modelo')), false);
   });
   test('manifesto do pacote derivado dos requires transitivos do auxiliar, com modelos e sem testes', () => {
     const lista = IN().arquivosDoPacote(RAIZ);

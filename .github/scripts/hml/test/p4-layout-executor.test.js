@@ -30,20 +30,18 @@ describe('caminho do lançador: pacote, manifesto, sudoers e cliente', () => {
     assert.equal(IN.LANCADOR_INSTALADO, path.posix.join(PACOTE, entradaDoLancador.rel));
     assert.equal(IN.LANCADOR_INSTALADO, '/opt/safework/executor-nginx/deploy/hml/nginx/lancador-executor.sh');
   });
-  test('o sudoers do modelo concede exatamente esse caminho e passa no validarSudoers', () => {
-    const modelo = fs.readFileSync(path.join(RAIZ, IN.SUDOERS_MODELO), 'utf8');
-    assert.doesNotThrow(() => IN.validarSudoers(modelo));
-    const regra = modelo.split('\n').find((l) => l.startsWith('safework-cd '));
-    assert.equal(regra, `safework-cd ALL=(root) NOPASSWD: ${IN.LANCADOR_INSTALADO}`);
+  test('P6: a unidade do executor inicia exatamente esse caminho (ExecStart fixo) e o socket é o da configuração de apoio', () => {
+    const r = IN.renderizarUnidadesExecutor({ socket: fs.readFileSync(path.join(RAIZ, IN.UNIDADE_SOCKET_MODELO), 'utf8'), servico: fs.readFileSync(path.join(RAIZ, IN.UNIDADE_SERVICO_MODELO), 'utf8') }, 'safework-deploy');
+    assert.match(r.servico, new RegExp(`^ExecStart=${IN.LANCADOR_INSTALADO.replace(/[.]/g, '\\.')} --via-unidade$`, 'm'));
+    assert.match(r.socket, new RegExp(`^ListenStream=${CSP_HABILITADA.executor.socket.replace(/[.]/g, '\\.')}$`, 'm'));
   });
-  test('o cliente chama sudo -n exatamente com esse caminho (configuração de apoio e direta)', () => {
-    assert.equal(CSP_HABILITADA.executor.lancador, IN.LANCADOR_INSTALADO);
+  test('o cliente chama a ponte com o socket da configuração (sem sudo)', () => {
     const vistos = [];
-    const c = CL.criarClienteExecutor({ ...CSP_HABILITADA, executor: { lancador: IN.LANCADOR_INSTALADO } }, {
+    const c = CL.criarClienteExecutor(CSP_HABILITADA, {
       spawn: (bin, argv) => { vistos.push([bin, ...argv]); return { status: 0, signal: null, stdout: `${JSON.stringify({ ok: true, resultado: {} })}\n` }; },
       credenciais: () => ({ AccessKeyId: 'A', SecretAccessKey: 'B', SessionToken: 'C' }) });
     c.ativar({ id: '900-1' });
-    assert.deepEqual(vistos[0].slice(0, 3), ['/usr/bin/sudo', '-n', IN.LANCADOR_INSTALADO]);
+    assert.deepEqual(vistos[0].slice(0, 3), [process.execPath, CL.PONTE, CSP_HABILITADA.executor.socket]);
   });
 });
 
