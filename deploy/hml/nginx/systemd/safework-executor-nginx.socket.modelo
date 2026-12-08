@@ -1,0 +1,18 @@
+# P6 — socket local (AF_UNIX, sem porta de rede) do executor privilegiado do Nginx. Destino: /etc/systemd/system/
+# safework-executor-nginx.socket, renderizado por renderizarUnidadesExecutor (USUARIO_DO_AGENTE = usuário do agente de CD).
+# Só root e o grupo do agente conectam (0660); uma conexão por vez: outra é recusada enquanto uma instância existir.
+[Unit]
+Description=SafeWork CD HML - socket local do executor do Nginx (AF_UNIX, sem rede)
+
+[Socket]
+ListenStream=/run/safework-executor-nginx/executor.sock
+SocketUser=root
+SocketGroup=USUARIO_DO_AGENTE
+SocketMode=0660
+DirectoryMode=0755
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

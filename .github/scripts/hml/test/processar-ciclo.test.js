@@ -21,7 +21,7 @@ ancora.criarAncora = op => {
   const escrever = a.escreverAtomico;
   a.escreverAtomico = (base, nome, texto) => {
     const r = JSON.parse(texto);
-    if (atual.falharFase === r.fase) throw new Error('falha de gravação sintética');
+    if (atual.falharFase !== undefined && atual.falharFase === r.fase) throw new Error('falha de gravação sintética');
     return escrever(base, nome, texto);
   };
   return a;
@@ -39,7 +39,9 @@ I.reverter = async ({ componente }) => {
   atual.estado[componente] = { ...atual.baseline };
 };
 N.abrirContexto = (A, comp) => ({ comp });
-N.lerMeta = ctx => ({ ...atual.estado[ctx.comp.nome], manifesto: { 'index.html': hash('sintético') }, manifestoSha256: hash('manifesto') });
+// A release v3 instalada tem o manifesto real (o mesmo do selo); a baseline sintética, um valor fixo.
+N.lerMeta = ctx => ({ ...atual.estado[ctx.comp.nome], manifesto: { 'index.html': hash('sintético') },
+  manifestoSha256: atual.estado[ctx.comp.nome].rotulo === apoio.ROTULO ? apoio.releaseV3().manifestos[ctx.comp.nome] : hash('manifesto') });
 // Rede sintética fiel ao HML: só a origem do Portal (ou a URL apiSaude) responde /api/health; o modelo Nginx do Painel
 // devolve 404 em /api/. O tipo "api" atravessa o verificador real com esse fetch; o tipo "estatico" continua simulado.
 const corpoApi = Buffer.from(JSON.stringify({ status: 'ok', service: 'gestao-epi-api' }));
@@ -54,8 +56,12 @@ const fetchSintetico = async url => {
 V.verificarPublicacao = async opcoes => {
   if (opcoes.tipo === 'api') return originais.verificar({ ...opcoes, fetchImpl: fetchSintetico });
   const c = opcoes.baseUrl.includes('portal') ? 'portal' : 'painel';
-  return { ok: !atual.falharPre && !(atual.falharHttp === c && atual.estado[c].commit === atual.commit) };
+  return { ok: !atual.falharPre && !(atual.falharHttp === c && atual.estado[c].commit === atual.commit), politicasCsp: apoio.POLITICAS };
 };
+// P1 (corte v3 permanente): o ciclo usa pedidos v3 e o cliente simulado do executor privilegiado.
+const apoio = require('./apoio-v3');
+const CE = modulo('deploy/hml/nginx/cliente-executor');
+CE.criarClienteExecutor = () => apoio.clienteSimulado(atual.nginx);
 const agente = modulo('deploy/hml/cd/agente');
 after(() => {
   ancora.criarAncora = originais.ancora;
@@ -69,25 +75,14 @@ function fixture(t) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'hml-53a-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const estadoDir = path.join(dir, 'estado'); fs.mkdirSync(estadoDir, { mode: 0o700 });
-  const commit = 'a'.repeat(40), rotulo = 'hml-20261107T120000-aaaaaaa';
-  const release = { commit, rotulo, atual: true, geradoEm: new Date().toISOString() };
-  const origem = path.join(dir, 'release'); fs.mkdirSync(origem);
-  for (const c of ['portal', 'painel']) {
-    fs.mkdirSync(path.join(origem, c));
-    fs.writeFileSync(path.join(origem, c, 'index.html'), c);
-    const m = `${hash(c)}  index.html\n`;
-    fs.writeFileSync(path.join(origem, `manifesto-${c}.sha256`), m);
-    release[c] = { arquivos: 1, manifestoSha256: hash(m) };
-  }
-  fs.writeFileSync(path.join(origem, 'release.json'), JSON.stringify(release));
-  const releaseSha256 = hash(fs.readFileSync(path.join(origem, 'release.json')));
-  const blob = P.empacotar(origem, { commit, rotulo, releaseSha256 });
+  const commit = apoio.COMMIT;
+  const blob = apoio.releaseV3().blob;
   const id = `${++sequencia}-1`, agora = Date.now();
-  const pedido = { versao: 1, repositorio: P.REPO, id, commit, rotulo, releaseSha256, blobSha256: hash(blob), permitirAnterior: false, criadoEm: new Date(agora).toISOString(), expiraEm: new Date(agora + 480000).toISOString() };
+  const pedido = apoio.pedidoV3(id, agora);
   const objetos = new Map([[`hml/pedidos/${id}.json`, Buffer.from(JSON.stringify(pedido))], [`hml/blobs/${id}.json`, blob]]);
   const baseline = { instalado: true, integro: true, consistente: true, garantiaContraCorrida: true, commit: 'b'.repeat(40), rotulo: 'hml-20261106T120000-bbbbbbb', anterior: null };
-  const cfg = { estadoDir, instalador: { raizesPersistentes: [], componentes: { portal: { tipo: 'estatico', nome: 'portal', base: path.join(dir, 'portal') }, painel: { tipo: 'estatico', nome: 'painel', base: path.join(dir, 'painel') } } }, urls: { portal: 'https://portal.example.test', painel: 'https://painel.example.test' } };
-  const f = { dir, cfg, pedido, id, objetos, baseline, commit, chamadas: [], requisicoes: [], estado: { portal: { ...baseline }, painel: { ...baseline } } };
+  const cfg = { estadoDir, instalador: { raizesPersistentes: [], componentes: { portal: { tipo: 'estatico', nome: 'portal', base: path.join(dir, 'portal') }, painel: { tipo: 'estatico', nome: 'painel', base: path.join(dir, 'painel') } } }, urls: { portal: 'https://portal.example.test', painel: 'https://painel.example.test' }, csp: apoio.CSP_HABILITADA };
+  const f = { dir, cfg, pedido, id, objetos, baseline, commit, chamadas: [], requisicoes: [], estado: { portal: { ...baseline }, painel: { ...baseline } }, nginx: apoio.nginxInicial() };
   f.s3 = { get: async k => { if (f.falharGet === k) throw Object.assign(new Error('transporte'), { codigo: 'S3_OPERACAO_FALHOU' }); return objetos.get(k) || null; }, put: async (k, b) => { if (f.falharPut) throw Object.assign(new Error('transporte'), { codigo: 'S3_OPERACAO_FALHOU' }); assert.ok(!objetos.has(k)); objetos.set(k, b); } };
   f.salvarPedido = () => objetos.set(`hml/pedidos/${id}.json`, Buffer.from(JSON.stringify(pedido)));
   f.processar = () => { atual = f; return agente.processar({ cfg, id, s3: f.s3 }); };
@@ -149,7 +144,7 @@ test('API só é conferida na origem do Portal: o 404 de /api/health do Painel (
   const f = fixture(t);
   assert.equal((await f.processar()).estado, 'SUCESSO');
   const api = f.requisicoes.filter(u => u.endsWith('/api/health'));
-  assert.equal(api.length, 4, 'pré, após cada componente e final');
+  assert.equal(api.length, 2, 'v3: pré e final (depois da ativação coordenada); o v1 conferia também após cada componente');
   assert.ok(api.every(u => u === 'https://portal.example.test/api/health'));
   // Contraprova com o verificador real: na origem do Painel, /api/health responde 404 (o defeito anterior recusaria tudo).
   const r = await originais.verificar({ baseUrl: f.cfg.urls.painel, tipo: 'api', fetchImpl: fetchSintetico });
@@ -165,7 +160,7 @@ test('apiSaude local configurada substitui a origem do Portal na conferência da
   const f = fixture(t); f.cfg.apiSaude = 'http://127.0.0.1:3000';
   assert.equal((await f.processar()).estado, 'SUCESSO');
   const api = f.requisicoes.filter(u => u.endsWith('/api/health'));
-  assert.equal(api.length, 4); assert.ok(api.every(u => u === 'http://127.0.0.1:3000/api/health'));
+  assert.equal(api.length, 2); assert.ok(api.every(u => u === 'http://127.0.0.1:3000/api/health'));
 });
 test('falha de recibo preserva terminal local e reenvio não reinstala', async t => {
   const f = fixture(t); f.falharPut = true;
@@ -229,7 +224,7 @@ test('scanner continua após recusa e retorna falha agregada sem ocultá-la', as
 });
 test('recibo RECUSADO nunca é aceito como publicação aprovada', t => {
   const f = fixture(t);
-  assert.throws(() => P.validarRecibo({ id: f.id, commit: f.commit, releaseSha256: f.pedido.releaseSha256, estado: 'RECUSADO', verificado: false }, f.pedido), /DEPLOY_NAO_APROVADO/);
+  assert.throws(() => P.validarRecibo(P.reciboDe(f.pedido, { estado: 'RECUSADO', verificado: false }), f.pedido), /DEPLOY_NAO_APROVADO/);
 });
 test('scanner interrompe passagem após instalação com recibo pendente e retoma só reenvio', async t => {
   const f = fixture(t), seguinte = fixture(t);
