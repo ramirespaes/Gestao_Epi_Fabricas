@@ -9,11 +9,12 @@ const path = require('node:path');
 const RAIZ = path.resolve(__dirname, '../../../..');
 const { desfazerP1 } = require('./delta-p1-workflow');
 const PROTEGIDOS = {
-  'deploy/hml/cd/agente.js': '1e3dbbf60606df60ade1764e42b68592971932de248dbc6654bd4453cd8c6f51', // P1 aprovada (antes bd25c20138f07c704dae138dd9ce2c5a806d09d11ba540d481cac4d7344f8b8d, CSP-04; antes 7de5e9f8787f23b333148f844d6f4b13713a06fb1a26b74b4d923ee2ea508b2a, CSP-03; antes a587acdb127b9bd81c7db926408d3247a0396df353ab85812a82417c164a2336)
+  'deploy/hml/cd/agente.js': '1338f0dec3a3f9982f09b6829360fc19f5d8d5bb515f5fbee725906841d826c1', // S3: antes 1e3dbbf60606df60ade1764e42b68592971932de248dbc6654bd4453cd8c6f51 (P1); antes bd25c20138f07c704dae138dd9ce2c5a806d09d11ba540d481cac4d7344f8b8d (CSP-04); antes 7de5e9f8787f23b333148f844d6f4b13713a06fb1a26b74b4d923ee2ea508b2a (CSP-03); antes a587acdb127b9bd81c7db926408d3247a0396df353ab85812a82417c164a2336
   'deploy/hml/cd/protocolo.js': 'ad22703e292dbed0571dbcaac23ac6d60e096be8400dbad21f1fe43a4a0cc7f1', // P1 aprovada (antes 3e2c3f8b7cf482e7a8c4e37552b18fcfe6ef95c1112ed10a0cdb6bb98f4a3382, CSP-03; antes 5c574f934d0c16584e46822ae780d94a12497670029a0345217149e391137f61)
   'deploy/hml/cd/publicar.js': '20108c3bd7c7c16d9b8a402026fe78a2b4c3fd9f17f550470c18fffd5cd8c124', // P1 aprovada (antes 6b0f84c70827fa75c3caecb4ad70623a06ed149c66f2d19d3ce2fa53c4eec92a)
-  'deploy/hml/cd/s3.js': 'd62e413f70a0fc76fff97d5e3e3154add8aa810b2a2fa09be358a6ef8239335d',
-  'deploy/hml/cd/iam-agente.modelo.json': '0b58d02217ef3acf6552fa69ea7ac940e327fa7fea6c1432223501b38f5c7926',
+  'deploy/hml/cd/s3.js': '090c91fb91cf1ab7ff7a55cf2226cf641d6aafda998234865565614d5169926d', // S3 VersionId: antes e9fcaf67e0801c34ce2775e30266aeb5e0e64e1a31d75f3406102da63b639841; base d62e413f70a0fc76fff97d5e3e3154add8aa810b2a2fa09be358a6ef8239335d
+  'deploy/hml/cd/cache-recibos.js': '80dff4c1a8a81477d5c522d3807ef55213fd635cbec07d1602eabe2014844a5a', // antes 50a247d6c74e51b2490e8b66985c5d0814e2841cccdae8345f31dae3659126c9
+  'deploy/hml/cd/iam-agente.modelo.json': '836419bbd3dc23519b2873282d7f4f2252a6b81ef57880dc187a6b101dcf462a', // antes 0b58d02217ef3acf6552fa69ea7ac940e327fa7fea6c1432223501b38f5c7926
   'deploy/hml/cd/iam-confianca.modelo.json': 'c2b8e3a80f819c5361e25b8f8ff6b1b5e20a26ec76014762d2ad64d8738787d2',
   'deploy/hml/cd/iam-publicador.modelo.json': '7116581dd561f30e2e2bf9d57e9f46fd31407c0d52e7f3f1a4737025e84bb298',
   'deploy/hml/cd/s3-politica.modelo.json': 'ce87a8822db428c15db1ba2029b76c2824423f19e444620a34900245881a609d',
