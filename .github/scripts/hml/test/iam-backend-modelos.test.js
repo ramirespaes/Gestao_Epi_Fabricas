@@ -108,11 +108,21 @@ describe('segregação por prefixo', () => {
       for (const s of p.Statement) {
         assert.equal(s.Effect, 'Allow');
         assert.equal(s.Principal, undefined);
-        for (const a of lista(s.Action)) assert.ok(['s3:ListBucket', 's3:PutObject', 's3:GetObject'].includes(a), `${nome}: ${a}`);
+        for (const a of lista(s.Action)) assert.ok(['s3:ListBucket', 's3:PutObject', 's3:GetObject', ...(nome === M.agenteBack ? ['s3:ListBucketVersions'] : [])].includes(a), `${nome}: ${a}`);
         for (const r of lista(s.Resource)) assert.match(r, /^arn:aws:s3:::BUCKET(\/hml-backend\/(blobs|pedidos|recibos)\/\*)?$/, `${nome}: ${r}`);
-        if (lista(s.Action).includes('s3:ListBucket')) assert.ok(s.Condition, `${nome}: listagem sem condição de prefixo`);
+        if (lista(s.Action).some(a => ['s3:ListBucket', 's3:ListBucketVersions'].includes(a))) assert.ok(s.Condition, `${nome}: listagem sem condição de prefixo`);
       }
       assert.doesNotMatch(bruto(nome), /Delete|NotAction|NotResource|"\*"/);
+    }
+  });
+
+  test('ListBucketVersions concede somente o prefixo exato de recibos ao agente de cada escopo', () => {
+    for (const [nome, prefixo] of [[M.agenteFront, 'hml/recibos/'], [M.agenteBack, 'hml-backend/recibos/']]) {
+      const p = ler(nome);
+      const s = p.Statement.filter(item => lista(item.Action).includes('s3:ListBucketVersions'));
+      assert.equal(s.length, 1);
+      assert.deepEqual(s[0], { Effect: 'Allow', Action: 's3:ListBucketVersions', Resource: 'arn:aws:s3:::BUCKET', Condition: { StringEquals: { 's3:prefix': prefixo } } });
+      assert.doesNotMatch(bruto(nome), /s3:GetObjectVersion/);
     }
   });
 });

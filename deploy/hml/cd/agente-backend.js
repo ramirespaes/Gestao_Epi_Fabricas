@@ -17,6 +17,7 @@ const N = require('../instalador/nucleo');
 const I = require('../instalador/instalar-release');
 const { criarAncora } = require('../instalador/ancora');
 const { criarS3 } = require('./s3');
+const { abrirCache } = require('./cache-recibos');
 const P = require('./protocolo');
 const { criarCoordenacaoPorGuardiao, obterEmissorDeAutorizacoes } = require('./coordenacao-por-guardiao');
 const { executarComPrazo } = require('./executor-com-prazo');
@@ -814,9 +815,9 @@ async function resolverSobTrava({ A, base, s3, id, base0 }) {
 
 // B3: o CRITICO é pulado só com a resolução íntegra no S3 para este pedido e este recibo, e com as cópias locais (se
 // existirem) coincidindo. Qualquer falha mantém o bloqueio de sempre.
-async function conferirCriticoResolvido({ cfg, id, s3, reciboBytes, deps }) {
+async function conferirCriticoResolvido({ cfg, id, s3, reciboBytes, resolucaoBytes, deps }) {
   try {
-    const resolucao = await s3.get(chaveDaResolucao(id));
+    const resolucao = resolucaoBytes ?? await s3.get(chaveDaResolucao(id));
     P.exigir(resolucao !== null, 'RESOLUCAO_AUSENTE');
     const pedidoBytes = await s3.get(chave('pedidos', id));
     const pedido = pedidoDoS3(pedidoBytes, id);
@@ -833,28 +834,40 @@ async function conferirCriticoResolvido({ cfg, id, s3, reciboBytes, deps }) {
         P.exigir(N.sha256(texto) === r.registro.sha256 && canonico(reg.pedido) === canonico(pedido) && canonico(reg.recibo) === canonico(recibo), 'REGISTRO_DIVERGENTE');
       }
     } finally { A.fecharTudo(); }
+    return N.sha256(resolucao);
   } catch {
     P.exigir(false, 'RECIBO_INVALIDO_OU_CRITICO');
   }
 }
 
-async function processarFila({ cfg, ids, s3, deps, configuracaoOficial }) {
-  let ok = true;
-  for (const id of ids) {
-    P.exigir(P.ID.test(id), 'ID_INVALIDO');
-    const existente = await s3.get(chave('recibos', id));
-    if (existente !== null) {
-      const r = P.json(existente);
-      P.exigir(r.id === id && r.escopo === ESCOPO && ['SUCESSO', 'RECUSADO', 'CRITICO'].includes(r.estado), 'RECIBO_INVALIDO_OU_CRITICO');
-      if (r.estado === 'CRITICO') await conferirCriticoResolvido({ cfg, id, s3, reciboBytes: existente, deps });
-      continue;
+async function processarFila({ cfg, ids, s3, deps, configuracaoOficial, recibos = null }) {
+  const A = recibos === null ? null : criarAncora({ exigirDurabilidade: true });
+  try {
+    const base = A ? A.abrirBase(cfg.estadoDir) : null;
+    const cache = A ? abrirCache({ A, base, recibos, prefixo: PREFIXO, s3 }) : null;
+    let ok = true;
+    for (const id of ids) {
+      P.exigir(P.ID.test(id), 'ID_INVALIDO');
+      const validar = async (existente, resolucaoBytes) => {
+        const r = P.json(existente);
+        P.exigir(r.id === id && r.escopo === ESCOPO && ['SUCESSO', 'RECUSADO', 'CRITICO'].includes(r.estado), 'RECIBO_INVALIDO_OU_CRITICO');
+        const sha256Resolucao = r.estado === 'CRITICO' ? await conferirCriticoResolvido({ cfg, id, s3, reciboBytes: existente, resolucaoBytes, deps }) : null;
+        return { estado: r.estado, sha256Resolucao };
+      };
+      const existente = cache ? null : await s3.get(chave('recibos', id));
+      const localCritico = () => N.sha256(JSON.stringify([A.lerTexto(base, arquivoDaResolucao(id)), A.lerTexto(base, `${id}.json`)]));
+      if (cache ? await cache.verificar(id, validar, localCritico) : existente !== null) {
+        if (!cache) await validar(existente);
+        continue;
+      }
+      const r = await processar({ cfg, id, s3, deps, configuracaoOficial });
+      P.exigir(r.estado !== 'CRITICO', 'OPERACAO_CRITICA');
+      if (r.estado !== 'SUCESSO' || r.reciboPendente) ok = false;
+      if (r.reciboPendente && r.estado !== 'RECUSADO') break;
     }
-    const r = await processar({ cfg, id, s3, deps, configuracaoOficial });
-    P.exigir(r.estado !== 'CRITICO', 'OPERACAO_CRITICA');
-    if (r.estado !== 'SUCESSO' || r.reciboPendente) ok = false;
-    if (r.reciboPendente && r.estado !== 'RECUSADO') break;
-  }
-  return { ok };
+    if (cache) cache.salvar();
+    return { ok };
+  } finally { if (A) A.fecharTudo(); }
 }
 
 async function principal(argv) {
@@ -867,7 +880,7 @@ async function principal(argv) {
   const cfg = validarConfiguracao(I.lerConfiguracaoOficial(origem));
   const s3 = criarS3(cfg.s3);
   CLIENTES_S3_OFICIAIS.add(s3);
-  if (argv[2] === '--pendentes') P.exigir((await processarFila({ cfg, ids: await s3.listarPedidos(), s3, configuracaoOficial: argv[1] })).ok, 'FILA_COM_FALHAS');
+  if (argv[2] === '--pendentes') P.exigir((await processarFila({ cfg, ids: await s3.listarPedidos(), recibos: s3.listarRecibos(), s3, configuracaoOficial: argv[1] })).ok, 'FILA_COM_FALHAS');
   else if (argv[2] === '--resolver-critico') {
     const r = await resolverCritico({ cfg, id: argv[3], s3, configuracaoOficial: argv[1] });
     // RESOLVIDA_COM_TRAVA_PRESERVADA: recibo e resolução publicados, mas a trava legada fica e o agente segue bloqueado.

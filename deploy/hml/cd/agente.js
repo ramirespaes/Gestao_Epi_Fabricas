@@ -6,6 +6,7 @@ const I = require('../instalador/instalar-release');
 const { criarAncora } = require('../instalador/ancora');
 const { verificarPublicacao } = require('../verificacao/verificar-publicacao');
 const { criarS3 } = require('./s3');
+const { abrirCache } = require('./cache-recibos');
 const P = require('./protocolo');
 const CE = require('../nginx/cliente-executor');
 const R = require('./recuperacao-csp');
@@ -328,11 +329,12 @@ async function processar({ cfg, id, s3 }) {
     finally { A.fecharTudo(); }
   }
 }
-async function processarFila({ cfg, ids, s3 }) {
+async function processarFila({ cfg, ids, s3, recibos = null }) {
   const A = criarAncora({ exigirDurabilidade: true });
   let base;
   try {
     base = A.abrirBase(cfg.estadoDir);
+    const cache = recibos === null ? null : abrirCache({ A, base, recibos, prefixo: 'hml', s3 });
     let ok = true;
     for (const id of ids) {
       P.exigir(P.ID.test(id), 'ID_INVALIDO');
@@ -343,10 +345,14 @@ async function processarFila({ cfg, ids, s3 }) {
         P.exigir(registro.resultado?.estado !== 'CRITICO', 'ESTADO_CRITICO_PENDENTE');
         P.exigir(registro.fase === 'TERMINAL', 'OPERACAO_PENDENTE_OU_CRITICA');
       }
-      const existente = await s3.get(`hml/recibos/${id}.json`);
-      if (existente !== null) {
+      const validar = existente => {
         const r = P.json(existente);
         P.exigir(r.id === id && ['SUCESSO', 'RECUSADO', 'FALHOU'].includes(r.estado), 'RECIBO_INVALIDO_OU_CRITICO');
+        return r.estado;
+      };
+      const existente = cache ? null : await s3.get(`hml/recibos/${id}.json`);
+      if (cache ? await cache.verificar(id, validar) : existente !== null) {
+        if (!cache) validar(existente);
         continue;
       }
       const r = await processar({ cfg, id, s3 });
@@ -354,6 +360,7 @@ async function processarFila({ cfg, ids, s3 }) {
       if (r.estado !== 'SUCESSO' || r.reciboPendente) ok = false;
       if (r.reciboPendente && r.estado !== 'RECUSADO') break;
     }
+    if (cache) cache.salvar();
     return { ok };
   } finally { A.fecharTudo(); }
 }
@@ -363,7 +370,7 @@ async function principal(argv) {
   P.exigir(process.platform === 'linux', 'LINUX_OBRIGATORIO');
   const cfg = validarConfiguracao(N.lerConfigSegura(argv[1]));
   const s3 = criarS3(cfg.s3);
-  if (argv[2] === '--pendentes') P.exigir((await processarFila({ cfg, ids: await s3.listarPedidos(), s3 })).ok, 'FILA_COM_FALHAS');
+  if (argv[2] === '--pendentes') P.exigir((await processarFila({ cfg, ids: await s3.listarPedidos(), recibos: s3.listarRecibos(), s3 })).ok, 'FILA_COM_FALHAS');
   else {
     const r = await processar({ cfg, id: argv[3], s3 });
     P.exigir(r.estado === 'SUCESSO' && !r.reciboPendente, 'PUBLICACAO_FALHOU');
