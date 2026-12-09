@@ -28,6 +28,7 @@
   var CONTROLE = /\p{Cc}/u;
 
   function S() { return global.EpiSolicitacoesEpi; }
+  function B() { return typeof module !== 'undefined' && module.exports ? require('./pagina-base') : global.EpiPaginaBase; }
   function E() { return global.EpiEstadoPagina; }
   function F() { return global.EpiFicha; }
 
@@ -234,22 +235,11 @@
     }
 
     function no(tag, atributos, filhos) {
-      var el = doc.createElement(tag);
-      Object.keys(atributos || {}).forEach(function (k) {
-        var v = atributos[k];
-        if (v === null || v === undefined || v === false) return;
-        if (k === 'texto') el.textContent = String(v);
-        else el.setAttribute(k, v === true ? '' : String(v));
-      });
-      (filhos || []).forEach(function (f) { if (f) el.appendChild(typeof f === 'string' ? doc.createTextNode(f) : f); });
-      return el;
+      return B().criarNoSolicitacao(doc, tag, atributos, filhos);
     }
     function mostrar(el, sim) { el.style.display = sim ? '' : 'none'; }
     function aviso(caixa, tipo, texto) {
-      caixa.textContent = '';
-      if (!texto) { mostrar(caixa, false); return; }
-      caixa.appendChild(no('div', { class: 'notice', style: CORES_AVISO[tipo], role: tipo === 'erro' ? 'alert' : 'status', texto: texto }));
-      mostrar(caixa, true);
+      B().avisoSolicitacao(doc, caixa, tipo, texto, CORES_AVISO, mostrar);
     }
     function dataHora(v) { return F().render.dataHoraBr(v) || '—'; }
     function sessao(r) {

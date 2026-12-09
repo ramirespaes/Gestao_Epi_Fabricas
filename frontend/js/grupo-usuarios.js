@@ -120,16 +120,8 @@
 
   var mensagens = {
     deErro: function (resposta) {
-      if (!resposta || resposta.ok) return '';
-
-      if (resposta.status === 400 && Array.isArray(resposta.detalhes) && resposta.detalhes.length > 0) {
-        var primeiro = resposta.detalhes[0];
-        if (primeiro && primeiro.codigo && TEXTOS[primeiro.codigo]) return TEXTOS[primeiro.codigo];
-        if (primeiro && primeiro.mensagem) return primeiro.mensagem;
-      }
-
-      if (resposta.codigo && TEXTOS[resposta.codigo]) return TEXTOS[resposta.codigo];
-      return resposta.mensagem || 'Não foi possível concluir a operação.';
+      var comum = typeof module !== 'undefined' && module.exports ? require('./mensagens-grupos') : global.EpiMensagensGrupos;
+      return comum.deErro(resposta, TEXTOS);
     },
 
     exigeNovoLogin: function (resposta) {
@@ -652,6 +644,23 @@
 
     // ── gravação ─────────────────────────────────────────────────────
 
+    function interromperGravacao(resposta, meuContexto, grupoOrigem, nomeOrigem, usuarioId, acao) {
+      if (tratouSessao(resposta)) return { status: 'sessao' };
+
+      if (contextoMudou(meuContexto)) {
+        if (!resposta.ok) {
+          ui.aviso('Não foi possível ' + acao + ' “' + nomeOrigem + '”: ' + mensagens.deErro(resposta), 'erro');
+        }
+        return { status: 'obsoleta', grupo: grupoOrigem, usuario: usuarioId };
+      }
+
+      if (!resposta.ok) {
+        ui.aviso(mensagens.deErro(resposta), 'erro');
+        return { status: 'erro', grupo: grupoOrigem, usuario: usuarioId };
+      }
+      return null;
+    }
+
     async function vincular(usuarioId, nome, grupoDestino) {
       var meuContexto = geracaoDoContexto;
       var grupoOrigem = grupoDestino === undefined ? grupoAtual : grupoDestino;
@@ -661,20 +670,8 @@
 
       // O destino é o grupo capturado AQUI, nunca o selecionado depois.
       var resposta = await chamadas.vincular(grupoOrigem, usuarioId);
-
-      if (tratouSessao(resposta)) return { status: 'sessao' };
-
-      if (contextoMudou(meuContexto)) {
-        if (!resposta.ok) {
-          ui.aviso('Não foi possível incluir em “' + nomeOrigem + '”: ' + mensagens.deErro(resposta), 'erro');
-        }
-        return { status: 'obsoleta', grupo: grupoOrigem, usuario: usuarioId };
-      }
-
-      if (!resposta.ok) {
-        ui.aviso(mensagens.deErro(resposta), 'erro');
-        return { status: 'erro', grupo: grupoOrigem, usuario: usuarioId };
-      }
+      var interrompida = interromperGravacao(resposta, meuContexto, grupoOrigem, nomeOrigem, usuarioId, 'incluir em');
+      if (interrompida) return interrompida;
 
       ui.aviso(mensagens.deVinculo(nome || 'A pessoa', resposta.dados.vinculo, resposta.dados.alterado), 'ok');
       invalidarLista();
@@ -691,20 +688,8 @@
 
       // Sem grupo na URL: o contrato da 3O remove o vínculo atual.
       var resposta = await chamadas.desvincular(usuarioId);
-
-      if (tratouSessao(resposta)) return { status: 'sessao' };
-
-      if (contextoMudou(meuContexto)) {
-        if (!resposta.ok) {
-          ui.aviso('Não foi possível retirar de “' + nomeOrigem + '”: ' + mensagens.deErro(resposta), 'erro');
-        }
-        return { status: 'obsoleta', grupo: grupoOrigem, usuario: usuarioId };
-      }
-
-      if (!resposta.ok) {
-        ui.aviso(mensagens.deErro(resposta), 'erro');
-        return { status: 'erro', grupo: grupoOrigem, usuario: usuarioId };
-      }
+      var interrompida = interromperGravacao(resposta, meuContexto, grupoOrigem, nomeOrigem, usuarioId, 'retirar de');
+      if (interrompida) return interrompida;
 
       ui.aviso(mensagens.deDesvinculo(nome || 'A pessoa', resposta.dados.alterado), 'ok');
       invalidarLista();

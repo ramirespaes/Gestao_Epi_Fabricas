@@ -703,6 +703,7 @@ describe('controlador — gravação com troca de grupo no meio', () => {
 
     const recado = ultimo(ui.registro.avisos);
     assert.equal(recado.tipo, 'erro');
+    assert.match(recado.texto, /^Não foi possível retirar de “Almoxarifado”:/);
     assert.match(recado.texto, /Almoxarifado/, 'o recado diz a qual grupo o erro pertence');
   });
 

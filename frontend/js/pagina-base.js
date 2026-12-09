@@ -41,6 +41,25 @@
     return el;
   }
 
+  function criarNoSolicitacao(doc, tag, atributos, filhos) {
+    var el = doc.createElement(tag);
+    Object.keys(atributos || {}).forEach(function (k) {
+      var v = atributos[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'texto') el.textContent = String(v);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    });
+    (filhos || []).forEach(function (f) { if (f) el.appendChild(typeof f === 'string' ? doc.createTextNode(f) : f); });
+    return el;
+  }
+
+  function avisoSolicitacao(doc, caixa, tipo, texto, cores, mostrar) {
+    caixa.textContent = '';
+    if (!texto) { mostrar(caixa, false); return; }
+    caixa.appendChild(criarNoSolicitacao(doc, 'div', { class: 'notice', style: cores[tipo], role: tipo === 'erro' ? 'alert' : 'status', texto: texto }));
+    mostrar(caixa, true);
+  }
+
   function paginacao(d, quantidade, limitePadrao) {
     function inteiroPositivo(v) { return typeof v === 'number' && Math.floor(v) === v && v > 0; }
     var pagina = inteiroPositivo(d.pagina) ? d.pagina : 1;
@@ -109,6 +128,8 @@
   global.EpiPaginaBase = {
     obterHttp: obterHttp,
     criarNo: criarNo,
+    criarNoSolicitacao: criarNoSolicitacao,
+    avisoSolicitacao: avisoSolicitacao,
     paginacao: paginacao,
     toggleSidebar: toggleSidebar,
     closeMobileMenu: closeMobileMenu,

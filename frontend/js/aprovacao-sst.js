@@ -25,6 +25,7 @@
   var DECISOES = Object.freeze(['APROVADO', 'REPROVADO']);
 
   function S() { return global.EpiSolicitacoesEpi; }
+  function B() { return typeof module !== 'undefined' && module.exports ? require('./pagina-base') : global.EpiPaginaBase; }
   function E() { return global.EpiEstadoPagina; }
   function F() { return global.EpiFicha; }
 
@@ -184,22 +185,11 @@
     };
 
     function no(tag, atributos, filhos) {
-      var el = doc.createElement(tag);
-      Object.keys(atributos || {}).forEach(function (k) {
-        var v = atributos[k];
-        if (v === null || v === undefined || v === false) return;
-        if (k === 'texto') el.textContent = String(v);
-        else el.setAttribute(k, v === true ? '' : String(v));
-      });
-      (filhos || []).forEach(function (f) { if (f) el.appendChild(typeof f === 'string' ? doc.createTextNode(f) : f); });
-      return el;
+      return B().criarNoSolicitacao(doc, tag, atributos, filhos);
     }
     function mostrar(el, sim) { if (el) el.style.display = sim ? '' : 'none'; }
     function aviso(caixa, tipo, texto) {
-      caixa.textContent = '';
-      if (!texto) { mostrar(caixa, false); return; }
-      caixa.appendChild(no('div', { class: 'notice', style: CORES_AVISO[tipo], role: tipo === 'erro' ? 'alert' : 'status', texto: texto }));
-      mostrar(caixa, true);
+      B().avisoSolicitacao(doc, caixa, tipo, texto, CORES_AVISO, mostrar);
     }
     function dataHora(v) { return F().render.dataHoraBr(v) || '—'; }
     function sessao(r) {
@@ -350,16 +340,7 @@
       $('analiseTitulo').textContent = 'Pedido nº ' + s.numero;
       var dl = $('analiseResumo');
       dl.textContent = '';
-      par(dl, 'Situação', S().ROTULOS_STATUS[s.status] || s.status);
-      par(dl, 'Criado em', dataHora(s.criadaEm));
-      if (s.funcionario) {
-        par(dl, 'Trabalhador', s.funcionario.nome + (s.funcionario.ativo === false ? ' (inativo)' : ''));
-        par(dl, 'Matrícula', s.funcionario.matricula || '—');
-        par(dl, 'Setor', s.funcionario.setor);
-        par(dl, 'Função', s.funcionario.funcao);
-      }
-      if (s.solicitante) par(dl, 'Solicitado por', s.solicitante.nome);
-      par(dl, 'Observação', s.observacao);
+      S().resumoParaTela(s, dataHora).forEach(function (linha) { par(dl, linha[0], linha[1]); });
       par(dl, 'Itens', String(an.dados.itens.length));
       renderItens();
     }

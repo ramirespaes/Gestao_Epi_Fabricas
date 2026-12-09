@@ -48,6 +48,17 @@ beforeEach(() => {
 const ultima = () => chamadas[chamadas.length - 1];
 const caminho = (c) => c.url.slice(BASE.length);
 
+test('resumo comum mantém a ordem e omite apenas os campos ausentes', () => {
+  const linhas = S().resumoParaTela({
+    status: 'PENDENTE', criadaEm: 'data', funcionario: { nome: 'Ana', ativo: false, matricula: null, setor: 'A', funcao: 'B' },
+    solicitante: { nome: 'Bruno' }, observacao: '',
+  }, (valor) => `formatado:${valor}`);
+  assert.deepEqual(linhas, [
+    ['Situação', 'Pendente'], ['Criado em', 'formatado:data'], ['Trabalhador', 'Ana (inativo)'],
+    ['Matrícula', '—'], ['Setor', 'A'], ['Função', 'B'], ['Solicitado por', 'Bruno'], ['Observação', ''],
+  ]);
+});
+
 describe('consultas: caminho e consulta exatamente como o servidor aceita', () => {
   test('minhas: status opcional, página e limite (padrão 1 e 20), GET com a sessão do cookie e sem corpo', async () => {
     await S().acoes.minhas();

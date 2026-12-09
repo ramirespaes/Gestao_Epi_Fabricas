@@ -143,16 +143,8 @@
      * pessoa o que corrigir.
      */
     deErro: function (resposta) {
-      if (!resposta || resposta.ok) return '';
-
-      if (resposta.status === 400 && Array.isArray(resposta.detalhes) && resposta.detalhes.length > 0) {
-        var primeiro = resposta.detalhes[0];
-        if (primeiro && primeiro.codigo && TEXTOS[primeiro.codigo]) return TEXTOS[primeiro.codigo];
-        if (primeiro && primeiro.mensagem) return primeiro.mensagem;
-      }
-
-      if (resposta.codigo && TEXTOS[resposta.codigo]) return TEXTOS[resposta.codigo];
-      return resposta.mensagem || 'Não foi possível concluir a operação.';
+      var comum = typeof module !== 'undefined' && module.exports ? require('./mensagens-grupos') : global.EpiMensagensGrupos;
+      return comum.deErro(resposta, TEXTOS);
     },
 
     /** Sessão perdida: a página precisa voltar ao login, não só avisar. */
