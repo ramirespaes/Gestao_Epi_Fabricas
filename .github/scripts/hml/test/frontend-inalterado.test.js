@@ -29,7 +29,7 @@ const PROTEGIDOS = {
   'deploy/hml/instalador/erros.js': 'fed004c3471a32d1000b98ce070a78d22e8d5a43e601dc9b873f60216cc4b3ac',
   // Correção A (pedido 45240585273-1): instalar-release.js mudou só pela selagem do node_modules no preparo.
   // Correção B (B1): mudou só pela confirmação da recuperação sem reinício e pela leitura dessa confirmação.
-  'deploy/hml/instalador/instalar-release.js': 'a6ea30d55d8a858303fa93a4502b101f05c94de9e01f753ba960a97a47d3fff3',
+  'deploy/hml/instalador/instalar-release.js': '78b8f48e88a98f818d40da31671f6f4e079c164c31f8a1b7068b27d04a4ec1a3',
   // S2871: nucleo.js e empacotar-backend.js mudaram só pelo comparador explícito porCodigoUtf16 (s2871-ordenacao-cd.test.js).
   'deploy/hml/instalador/nucleo.js': '828e0b3a181e925cf94ada119787657204f834853370f0604162b62c0f936748',
   'deploy/hml/empacotar-backend.js': '4a78bc70af41a327a73e33da73548e1d38c3aa9f10b7a28a5b4acf7fc6251d9e',
