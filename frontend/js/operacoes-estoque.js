@@ -57,11 +57,7 @@
   });
 
   function http() {
-    var cliente = global.EpiHttp;
-    if (!cliente) {
-      throw new Error('EpiHttp não carregado: inclua js/api-http.js antes de js/operacoes-estoque.js');
-    }
-    return cliente;
+    return (typeof module !== 'undefined' && module.exports ? require('./pagina-base') : global.EpiPaginaBase).obterHttp('operacoes-estoque');
   }
 
   function hasOwn(obj, chave) { return Object.prototype.hasOwnProperty.call(obj, chave); }

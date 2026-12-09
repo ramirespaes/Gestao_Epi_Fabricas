@@ -79,6 +79,8 @@ test('rosca: segmentos e botões da legenda têm foco, descrição completa e de
   await botoes[1].disparar('mouseenter');
   assert.equal(segmentos[1].classList.contains('is-ativo'), true);
   assert.equal(segmentos[0].classList.contains('is-ativo'), false);
+  await botoes[0].disparar('click');
+  assert.equal(segmentos[0].classList.contains('is-ativo'), true);
   await botoes[1].disparar('mouseleave');
   assert.equal(segmentos[1].classList.contains('is-ativo'), false);
 });
