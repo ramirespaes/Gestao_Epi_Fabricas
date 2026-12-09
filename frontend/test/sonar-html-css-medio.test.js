@@ -89,7 +89,8 @@ describe('L7 — fundo do menu no celular criado e fechado pelo script comum, se
       const html = ler(`pages/${nome}.html`);
       assert.equal(html.includes('mobile-overlay'), false);
       const script = html.indexOf('<script src="../js/pagina-base.js"></script>');
-      if (['available-items', 'dashboard', 'delivered-items', 'employee-groups', 'employee-history', 'import-employees', 'operations', 'stock-validity'].includes(nome)) {
+      if (['available-items', 'dashboard', 'delivered-items', 'employee-groups', 'employee-history', 'import-employees', 'operations', 'stock-validity',
+        'epi-ficha', 'request', 'stock-requests', 'supervisor-approval', 'atendimento-token', 'gestao-usuarios'].includes(nome)) {
         const moldura = html.indexOf('<script src="../js/moldura-paginas.js"></script>');
         assert.ok(script > 0 && moldura > script, `${nome}: ordem dos scripts`);
         const pg = abrirPagina(`pages/${nome}.html`);

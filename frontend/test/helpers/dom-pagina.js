@@ -386,6 +386,13 @@ class Elemento extends No {
 
   select() { this.selecionado = true; }
 
+  // Contexto 2D inerte: a página instala a assinatura no carregamento; nada é desenhado no harness.
+  getContext(tipo) {
+    if (this.localName !== 'canvas' || tipo !== '2d') return null;
+    const nada = () => {};
+    return { beginPath: nada, moveTo: nada, lineTo: nada, stroke: nada, clearRect: nada, fillRect: nada, setTransform: nada, scale: nada };
+  }
+
   scrollIntoView() {}
 
   checkValidity() { return true; }
@@ -953,7 +960,7 @@ function abrirPagina(arquivoHtml, opcoes = {}) {
 }
 
 // Contratos legados que inspecionam o HTML do menu passam a inspecionar a
-// marcação efetivamente montada nas cinco páginas que usam a moldura comum.
+// marcação efetivamente montada nas páginas que usam a moldura comum.
 // A serialização mantém apenas a formatação histórica; atributos e filhos
 // vêm do DOM real executado pelo mesmo harness dos testes de navegação.
 const PAGINAS_MOLDURA = new Set([
@@ -961,6 +968,10 @@ const PAGINAS_MOLDURA = new Set([
   'pages/employee-history.html', 'pages/available-items.html',
   'pages/delivered-items.html', 'pages/stock-validity.html',
   'pages/employee-groups.html', 'pages/import-employees.html', 'pages/materials.html',
+  'pages/epi-ficha.html', 'pages/funcionarios.html', 'pages/request.html',
+  'pages/stock-requests.html', 'pages/supervisor-approval.html',
+  'pages/atendimento-token.html', 'pages/company-data.html', 'pages/config.html',
+  'pages/gestao-usuarios.html', 'pages/lgpd.html', 'pages/support.html',
 ]);
 function lerComMoldura(rel) {
   const html = ler(rel);

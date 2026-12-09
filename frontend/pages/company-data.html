@@ -27,7 +27,7 @@
 <body class="reports-visual company-data-visual">
 
 <!-- Verificação da sessão: usa a sessão empresarial criada pelo Portal do Cliente, confirmada no servidor por js/sessao-empresarial.js. -->
-<div id="telaSessao" style="position:fixed;inset:0;z-index:10000;background:var(--surface);
+<div id="telaSessao" style="position:fixed;inset:0;z-index:10000;background:var(--surface,#fff);
      display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:100%;max-width:400px;text-align:center">
     <div style="width:64px;height:64px;border-radius:20px;background:#1a3a6b;
@@ -44,70 +44,9 @@
 </div>
 
 <div class="mobile-overlay" id="menuFundo"></div>
-<div class="mobile-topbar">
-    <div class="mobile-topbar-icon">safety_check</div>
-    <span class="mobile-topbar-title">Gestão de EPIs</span>
-  </div>
-  <button class="mobile-global-menu" id="menuCelular" type="button" aria-label="Abrir menu">
-    <svg width="20" height="14" viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <line x1="0" y1="1"  x2="20" y2="1"  stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round"/>
-      <line x1="0" y1="7"  x2="20" y2="7"  stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round"/>
-      <line x1="0" y1="13" x2="20" y2="13" stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round"/>
-    </svg>
-  </button>
   <div class="layout">
-<aside class="sidebar">
-      <div class="brand">
-        <div class="brand-left">
-          <div class="brand-badge">security</div>
-          <div>
-            <div class="brand-title">Gestão de EPIs</div>
-            <div class="brand-sub" style="font-size:11px;color:var(--on-surface-variant);margin-top:2px;">v1.0</div>
-          </div>
-        </div>
-      </div>
 
-      <nav class="nav">
-        <div class="nav-section">Visão geral</div>
-        <a href="dashboard.html" data-pagina="dashboard" style="display:none"><div class="nav-icon blue">dashboard</div>Dashboard</a>
-        <a href="reports.html" data-pagina="reports" style="display:none"><div class="nav-icon indigo">analytics</div>Relatórios</a>
-        <div class="nav-section">Estoque</div>
-        <a href="materials.html" data-pagina="materials" style="display:none"><div class="nav-icon teal">inventory_2</div>Gestão de estoque</a>
-        <a class="nav-pendente" aria-disabled="true" title="Em integração"><div class="nav-icon orange">shopping_cart</div>Compras / Entradas<span class="nav-etiqueta">Em integração</span></a>
-        <a href="stock-validity.html" data-pagina="stockValidity" style="display:none"><div class="nav-icon red">event_busy</div>Validade de estoque</a>
-        <a href="available-items.html" data-pagina="availableItems" style="display:none"><div class="nav-icon green">checklist</div>Análise de estoque</a>
-        <a href="operations.html" data-pagina="operations" style="display:none"><div class="nav-icon gray">receipt_long</div>Operações de estoque</a>
-        <a href="employee-groups.html" data-pagina="employeeGroups" style="display:none"><div class="nav-icon purple">group_work</div>Gestão de GHE</a>
-        <a class="nav-pendente" aria-disabled="true" title="Em integração"><div class="nav-icon purple">rule_settings</div>Regras Função / Setor<span class="nav-etiqueta">Em integração</span></a>
-        <div class="nav-section">Entregas</div>
-        <a href="delivered-items.html" data-pagina="deliveredItems" style="display:none"><div class="nav-icon green">inventory</div>EPIs Entregues</a>
-        <a href="epi-ficha.html" data-pagina="epiFicha" style="display:none"><div class="nav-icon brown">description</div>Ficha de EPI</a>
-        <a href="funcionarios.html" data-pagina="funcionarios" style="display:none"><div class="nav-icon teal">people</div>Cadastro de Colaboradores</a>
-        <a href="employee-history.html" data-pagina="employeeHistory" style="display:none"><div class="nav-icon blue">history</div>Histórico de Funcionários</a>
-        <div class="nav-section">Solicitações</div>
-        <a class="nav-pendente" aria-disabled="true" title="Em integração"><div class="nav-icon blue">badge</div>Autoatendimento (Totem)<span class="nav-etiqueta">Em integração</span></a>
-        <a href="request.html" data-pagina="request" style="display:none"><div class="nav-icon blue">assignment</div>Pedido de EPI</a>
-        <a href="supervisor-approval.html" data-pagina="supervisorApproval" style="display:none"><div class="nav-icon orange">fact_check</div>Aprovação da Segurança do Trabalho</a>
-        <a href="stock-requests.html" data-pagina="stockRequests" style="display:none"><div class="nav-icon red">playlist_add_check_circle</div>Entregas por solicitação</a>
-        <div class="nav-section">Administração</div>
-        <a href="grupos-acesso.html" data-pagina="grupos-acesso" style="display:none"><div class="nav-icon indigo">groups</div>Grupos de Acesso</a>
-        <a href="grupo-permissoes.html" data-pagina="grupo-permissoes" style="display:none"><div class="nav-icon indigo">lock_person</div>Permissões do Grupo</a>
-        <a href="grupo-usuarios.html" data-pagina="grupo-usuarios" style="display:none"><div class="nav-icon indigo">group_add</div>Integrantes do Grupo</a>
-        <a href="autorizacoes-individuais.html" data-pagina="autorizacoes-individuais" style="display:none"><div class="nav-icon indigo">verified_user</div>Autorizações Individuais</a>
-        <a href="import-employees.html" data-pagina="importEmployees" style="display:none"><div class="nav-icon green">upload_file</div>Importar Funcionários</a>
-        <a href="new-user.html" data-pagina="newUser" style="display:none"><div class="nav-icon green">person_add</div>Novo Usuário</a>
-        <a href="user-admin.html" data-pagina="userAdmin" style="display:none"><div class="nav-icon indigo">group</div>Administração de Usuários</a>
-        <a href="gestao-usuarios.html" data-pagina="gestaoUsuarios" style="display:none"><div class="nav-icon indigo">manage_accounts</div>Gestão de Usuários</a>
-        <a href="config.html" data-pagina="config" style="display:none"><div class="nav-icon gray">settings</div>Configurações</a>
-        <a class="active" role="link" tabindex="0" aria-current="page" data-pagina="companyData" style="display:none"><div class="nav-icon teal">apartment</div>Dados da Empresa</a>
-        <a class="nav-pendente" aria-disabled="true" title="Em integração"><div class="nav-icon teal">support_agent</div>Suporte<span class="nav-etiqueta">Em integração</span></a>
-        <a class="nav-pendente" aria-disabled="true" title="Em integração"><div class="nav-icon blue">mark_email_read</div>Gestão de E-mails<span class="nav-etiqueta">Em integração</span></a>
-        <a class="nav-pendente" aria-disabled="true" title="Em integração"><div class="nav-icon indigo">privacy_tip</div>Privacidade / LGPD<span class="nav-etiqueta">Em integração</span></a>
-        <a href="../portal/inicio.html"><div class="nav-icon blue">home</div>Início</a>
-      </nav>
-    </aside>
-
-    <main class="content">
+    <main class="content" style="display:none">
 <div class="cd">
   <div id="estadoPagina" style="display:none"></div>
 
@@ -223,6 +162,7 @@
 <script src="../js/permissoes-efetivas.js"></script>
 <script src="../js/suporte-notificacoes.js"></script>
 <script src="../js/pagina-base.js"></script>
+<script src="../js/moldura-paginas.js"></script>
 <script src="../js/estado-pagina.js"></script>
 <script src="../js/dados-empresa.js"></script>
 <script>
@@ -232,12 +172,12 @@
 */
 (function () {
   'use strict';
+  // O botão #menuCelular nasce no módulo, já com o único ouvinte que alterna o menu.
+  if (!window.EpiMolduraPaginas || !EpiMolduraPaginas.montar('companyData', { idBotao: 'menuCelular' })) return;
 
   var $ = function (id) { return document.getElementById(id); };
   var tela = null;
 
-  // Menu lateral no celular (sem manipulador inline).
-  $('menuCelular').addEventListener('click', function () { EpiPaginaBase.toggleSidebar(); });
   $('menuFundo').addEventListener('click', function () { EpiPaginaBase.closeMobileMenu(); });
 
   // Mesmo endereço do Portal do Cliente (portal/config.js).
@@ -245,14 +185,12 @@
 
   EpiEstadoPagina.montarPaginaProtegida({
     pagina: 'companyData',
-    elementos: {
-      tela: $('telaSessao'),
-      mensagem: $('telaSessaoMensagem'),
-      linkPortal: $('telaSessaoPortal'),
+    elementos: EpiMolduraPaginas.elementosSessao({
+      principal: document.querySelector('main.content'),
       conteudo: $('conteudoProtegido'),
       estado: $('estadoPagina'),
       links: document.querySelectorAll('.nav a[data-pagina]'),
-    },
+    }),
     aoEncerrar: function () { if (tela) tela.encerrar(); },
   }).then(function (acesso) {
     if (!acesso) return undefined;
@@ -260,7 +198,7 @@
       capacidades: EpiDadosEmpresa.capacidades(acesso.permissoes),
       aoSessaoEncerrada: function () {
         if (tela) tela.encerrar();
-        EpiEstadoPagina.sessaoEncerrada({ conteudo: $('conteudoProtegido'), estado: $('estadoPagina') });
+        EpiEstadoPagina.sessaoEncerrada({ conteudo: $('conteudoProtegido'), principal: document.querySelector('main.content'), estado: $('estadoPagina') });
       },
     });
     return tela.iniciar();

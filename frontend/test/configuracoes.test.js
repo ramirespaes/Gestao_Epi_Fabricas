@@ -10,7 +10,7 @@ const EpiHttp = require('../js/api-http');
 const T = require('../js/tema');
 const P = require('../js/permissoes-efetivas');
 const { lerAllowlist } = require('../publicacao/empacotar');
-const { lerComMoldura } = require('./helpers/dom-pagina');
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
 
 /**
  * Configurações (pages/config.html + js/configuracoes.js): tela pessoal da
@@ -291,10 +291,11 @@ function montarPagina({ acesso = ACESSO, me = ME } = {}) {
   const mapa = {};
   const el = (id) => { if (!mapa[id]) { mapa[id] = elemento(id); mapa[id].classList.owner = mapa[id]; } return mapa[id]; };
   const aplicadas = [];
+  const moldura = molduraParaScriptIsolado('pages/config.html');
   const sandbox = {
     document: { getElementById: el, querySelectorAll: () => [] },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
-    EpiHttp, EpiConfiguracoes: modulo(),
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
+    EpiMolduraPaginas: moldura, EpiHttp, EpiConfiguracoes: modulo(),
     EpiTema: { aplicarPreferencias: (p) => aplicadas.push({ ...p }), normalizar: T.normalizar, preferenciasAtuais: () => (aplicadas.length ? aplicadas[aplicadas.length - 1] : { tema: 'sistema', modoVisual: 'padrao' }) },
     EpiPermissoes: { prepararPagina: async () => acesso },
     EpiSessaoEmpresarial: { montar: async (o) => { sandbox.opcoesMontar = o; return CONTEXTO; }, sessaoEncerrada() { sandbox.encerrada = true; } },
