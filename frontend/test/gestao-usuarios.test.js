@@ -431,13 +431,19 @@ describe('Gestão de Usuários — integração estática (menu, autoridade, scr
   const html = ler(ARQUIVO);
   const embutido = semComentarios(html.slice(html.lastIndexOf('<script>')));
 
+  test('mensagens de grupos continuam disponíveis no navegador', async () => {
+    const pg = await pronta();
+    assert.equal(pg.janela.EpiGrupos.mensagens.deErro({ ok: false, status: 409, codigo: 'GRUPO_NOME_EM_USO' }),
+      'Já existe um grupo com este nome nesta empresa.');
+  });
+
   test('moldura padrão: tema no head depois do CSS, tela de sessão, menu lateral completo e scripts da fundação, sem db-api.js nem main.js', () => {
     const head = html.split('</head>')[0];
     assert.match(head, /<link rel="stylesheet" href="\.\.\/css\/main\.css">\s*<script src="\.\.\/js\/tema\.js"><\/script>/);
     assert.match(html, /<title>Gestão de EPI<\/title>/);
     assert.match(html, /id="telaSessao"/);
     assert.match(html, /<a href="\.\.\/portal\/inicio\.html">/);
-    assert.deepEqual(scriptsDe(html).filter((s) => s.src).map((s) => s.src), ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/grupos-acesso.js', '../js/usuarios.js', '../js/gestao-usuarios.js', '../js/permissoes-usuario.js']);
+    assert.deepEqual(scriptsDe(html).filter((s) => s.src).map((s) => s.src), ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/mensagens-grupos.js', '../js/grupos-acesso.js', '../js/usuarios.js', '../js/gestao-usuarios.js', '../js/permissoes-usuario.js']);
     assert.equal(/db-api\.js|main\.js|<script[^>]+src=["']https?:/.test(semComentariosHtml(semComentarios(html))), false);
     assert.ok(html.includes(LINK_ATIVO));
     assert.ok(html.includes('<a href="user-admin.html" data-pagina="userAdmin" style="display:none">'), 'as seis telas antigas continuam no menu');

@@ -295,6 +295,22 @@
     },
   };
 
+  function resumoParaTela(s, dataHora) {
+    var linhas = [
+      ['Situação', ROTULOS_STATUS[s.status] || s.status],
+      ['Criado em', dataHora(s.criadaEm)],
+    ];
+    if (s.funcionario) {
+      linhas.push(['Trabalhador', s.funcionario.nome + (s.funcionario.ativo === false ? ' (inativo)' : '')]);
+      linhas.push(['Matrícula', s.funcionario.matricula || '—']);
+      linhas.push(['Setor', s.funcionario.setor]);
+      linhas.push(['Função', s.funcionario.funcao]);
+    }
+    if (s.solicitante) linhas.push(['Solicitado por', s.solicitante.nome]);
+    linhas.push(['Observação', s.observacao]);
+    return linhas;
+  }
+
   /**
    * O que a pessoa pode fazer nas telas da solicitação, pelas permissões
    * reais. Apresentação apenas: o servidor decide cada operação de novo.
@@ -318,6 +334,7 @@
   global.EpiSolicitacoesEpi = {
     acoes: acoes,
     mensagens: mensagens,
+    resumoParaTela: resumoParaTela,
     capacidades: capacidades,
     STATUS: STATUS,
     ROTULOS_STATUS: ROTULOS_STATUS,
