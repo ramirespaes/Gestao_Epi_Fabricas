@@ -153,6 +153,76 @@
     el.setAttribute('fill', 'none');
     el.setAttribute('stroke-width', '26');
   }
+  function estruturaRosca(doc, total, rotulo, descricao) {
+    var composicao = no(doc, 'div', 'gr-rosca-composicao');
+    var desenho = no(doc, 'div', 'gr-rosca-desenho');
+    var svg = svgNo(doc, 'svg', 'gr-rosca-svg');
+    svg.setAttribute('viewBox', '0 0 240 240');
+    svg.setAttribute('role', 'group');
+    svg.setAttribute('aria-label', rotulo);
+    var pista = svgNo(doc, 'circle', 'gr-rosca-pista');
+    circuloRosca(pista);
+    svg.appendChild(pista);
+    var centro = no(doc, 'div', 'gr-rosca-centro');
+    var numero = total.toLocaleString('pt-BR');
+    centro.appendChild(no(doc, 'strong', 'gr-rosca-total' + (numero.length > 6 ? ' gr-rosca-total-longo' : ''), numero));
+    centro.appendChild(no(doc, 'span', 'gr-rosca-descricao', descricao));
+    return { composicao: composicao, desenho: desenho, svg: svg, centro: centro, legenda: no(doc, 'ul', 'gr-rosca-legenda') };
+  }
+  function destaqueRosca(doc, composicao, pares) {
+    function destacar(indice) {
+      composicao.classList.toggle('gr-rosca-em-destaque', indice >= 0);
+      pares.forEach(function (p, i) {
+        p.botao.classList.toggle('is-ativo', i === indice);
+        if (p.segmento) p.segmento.classList.toggle('is-ativo', i === indice);
+      });
+    }
+    function restaurar() {
+      var indice = -1;
+      pares.forEach(function (p, i) { if (doc.activeElement === p.botao || doc.activeElement === p.segmento) indice = i; });
+      destacar(indice);
+    }
+    return { destacar: destacar, restaurar: restaurar };
+  }
+  function segmentoRosca(doc, fracao, deslocamento, cor) {
+    var segmento = svgNo(doc, 'circle', 'gr-rosca-segmento');
+    circuloRosca(segmento);
+    segmento.setAttribute('pathLength', '100');
+    segmento.setAttribute('stroke', cor);
+    segmento.setAttribute('stroke-dasharray', String(fracao * 100) + ' ' + String(100 - fracao * 100));
+    segmento.setAttribute('stroke-dashoffset', String(-deslocamento));
+    segmento.setAttribute('transform', 'rotate(-90 120 120)');
+    segmento.setAttribute('tabindex', '0');
+    segmento.setAttribute('role', 'img');
+    return segmento;
+  }
+  function montarDesenhoRosca(doc, svg, desenho, centro, composicao, reflexoId) {
+    // Reflexo decorativo sobre os arcos, sem reduzir nenhuma participação.
+    var defs = svgNo(doc, 'defs');
+    var gradiente = svgNo(doc, 'linearGradient');
+    gradiente.setAttribute('id', reflexoId);
+    gradiente.setAttribute('x1', '0');
+    gradiente.setAttribute('y1', '0');
+    gradiente.setAttribute('x2', '0');
+    gradiente.setAttribute('y2', '1');
+    [['0%', '0.22'], ['48%', '0'], ['100%', '0.035']].forEach(function (valor) {
+      var stop = svgNo(doc, 'stop');
+      stop.setAttribute('offset', valor[0]);
+      stop.setAttribute('stop-color', '#ffffff');
+      stop.setAttribute('stop-opacity', valor[1]);
+      gradiente.appendChild(stop);
+    });
+    defs.appendChild(gradiente);
+    svg.appendChild(defs);
+    var reflexo = svgNo(doc, 'circle', 'gr-rosca-reflexo');
+    circuloRosca(reflexo);
+    reflexo.setAttribute('stroke', 'url(#' + reflexoId + ')');
+    reflexo.setAttribute('aria-hidden', 'true');
+    svg.appendChild(reflexo);
+    desenho.appendChild(svg);
+    desenho.appendChild(centro);
+    composicao.appendChild(desenho);
+  }
   // Legenda dos setores: de início só os 10 com mais funcionários; o restante continua no DOM (oculto) e na rosca.
   var LIMITE_LEGENDA = 10;
   var CORES_SETORES = ['#5599c9', '#55a78e', '#9280bf', '#63b7ba', '#c393b3', '#bca56c', '#7790c4', '#8eae83'];
@@ -179,22 +249,8 @@
       if (soma !== m.total) { renderizar.estado(doc, container, mensagens.INDISPONIVEL); return; }
       if (m.total === 0) { renderizar.estado(doc, container, mensagens.VAZIO_SETORES); return; }
 
-      var composicao = no(doc, 'div', 'gr-rosca-composicao');
-      var desenho = no(doc, 'div', 'gr-rosca-desenho');
-      var svg = svgNo(doc, 'svg', 'gr-rosca-svg');
-      svg.setAttribute('viewBox', '0 0 240 240');
-      svg.setAttribute('role', 'group');
-      svg.setAttribute('aria-label', 'Distribuição por setor: ' + plural(m.total, 'funcionário ativo', 'funcionários ativos'));
-      var pista = svgNo(doc, 'circle', 'gr-rosca-pista');
-      circuloRosca(pista);
-      svg.appendChild(pista);
-
-      var centro = no(doc, 'div', 'gr-rosca-centro');
-      var numero = m.total.toLocaleString('pt-BR');
-      centro.appendChild(no(doc, 'strong', 'gr-rosca-total' + (numero.length > 6 ? ' gr-rosca-total-longo' : ''), numero));
-      centro.appendChild(no(doc, 'span', 'gr-rosca-descricao', 'Funcionários ativos'));
-
-      var legenda = no(doc, 'ul', 'gr-rosca-legenda');
+      var rosca = estruturaRosca(doc, m.total, 'Distribuição por setor: ' + plural(m.total, 'funcionário ativo', 'funcionários ativos'), 'Funcionários ativos');
+      var composicao = rosca.composicao, desenho = rosca.desenho, svg = rosca.svg, legenda = rosca.legenda;
       legenda.setAttribute('aria-label', 'Setores, quantidades de funcionários e participação no total');
       var pares = [];
       var expandida = false;
@@ -207,18 +263,8 @@
           alternar.textContent = expandida ? 'Mostrar menos' : 'Ver todos os setores (' + pares.length + ')';
         }
       }
-      function destacar(indice) {
-        composicao.classList.toggle('gr-rosca-em-destaque', indice >= 0);
-        pares.forEach(function (p, i) {
-          p.botao.classList.toggle('is-ativo', i === indice);
-          if (p.segmento) p.segmento.classList.toggle('is-ativo', i === indice);
-        });
-      }
-      function restaurar() {
-        var indice = -1;
-        pares.forEach(function (p, i) { if (doc.activeElement === p.botao || doc.activeElement === p.segmento) indice = i; });
-        destacar(indice);
-      }
+      var destaque = destaqueRosca(doc, composicao, pares);
+      var destacar = destaque.destacar, restaurar = destaque.restaurar;
       var deslocamento = 0;
       m.barras.forEach(function (b, indice) {
         var fracao = b.quantidade / m.total;
@@ -227,15 +273,7 @@
         var leitura = b.rotulo + ': ' + b.texto + ', ' + percentual + ' do total';
         var segmento = null;
         if (b.quantidade > 0) {
-          segmento = svgNo(doc, 'circle', 'gr-rosca-segmento');
-          circuloRosca(segmento);
-          segmento.setAttribute('pathLength', '100');
-          segmento.setAttribute('stroke', cor);
-          segmento.setAttribute('stroke-dasharray', String(fracao * 100) + ' ' + String(100 - fracao * 100));
-          segmento.setAttribute('stroke-dashoffset', String(-deslocamento));
-          segmento.setAttribute('transform', 'rotate(-90 120 120)');
-          segmento.setAttribute('tabindex', '0');
-          segmento.setAttribute('role', 'img');
+          segmento = segmentoRosca(doc, fracao, deslocamento, cor);
           segmento.setAttribute('aria-label', leitura);
           svg.appendChild(segmento);
           segmento.addEventListener('mouseenter', function () { destacar(indice); });
@@ -279,31 +317,7 @@
         alternar.addEventListener('click', function () { expandida = !expandida; mostrarLegenda(); });
       }
       mostrarLegenda();
-      // Reflexo decorativo sobre os arcos, sem reduzir nenhuma participação.
-      var defs = svgNo(doc, 'defs');
-      var gradiente = svgNo(doc, 'linearGradient');
-      gradiente.setAttribute('id', 'gr-setores-reflexo');
-      gradiente.setAttribute('x1', '0');
-      gradiente.setAttribute('y1', '0');
-      gradiente.setAttribute('x2', '0');
-      gradiente.setAttribute('y2', '1');
-      [['0%', '0.22'], ['48%', '0'], ['100%', '0.035']].forEach(function (valor) {
-        var stop = svgNo(doc, 'stop');
-        stop.setAttribute('offset', valor[0]);
-        stop.setAttribute('stop-color', '#ffffff');
-        stop.setAttribute('stop-opacity', valor[1]);
-        gradiente.appendChild(stop);
-      });
-      defs.appendChild(gradiente);
-      svg.appendChild(defs);
-      var reflexo = svgNo(doc, 'circle', 'gr-rosca-reflexo');
-      circuloRosca(reflexo);
-      reflexo.setAttribute('stroke', 'url(#gr-setores-reflexo)');
-      reflexo.setAttribute('aria-hidden', 'true');
-      svg.appendChild(reflexo);
-      desenho.appendChild(svg);
-      desenho.appendChild(centro);
-      composicao.appendChild(desenho);
+      montarDesenhoRosca(doc, svg, desenho, rosca.centro, composicao, 'gr-setores-reflexo');
       var lado = no(doc, 'div', 'gr-rosca-lado');
       lado.appendChild(legenda);
       if (alternar) lado.appendChild(alternar);
@@ -334,37 +348,13 @@
       if (soma < m.total) itens.push({ rotulo: 'Outros', quantidade: m.total - soma, cor: '#8e99a9',
         texto: plural(m.total - soma, 'unidade entregue', 'unidades entregues'),
         leitura: 'Outros (fora do top 5)', nota: 'Fora do top 5' });
-      var composicao = no(doc, 'div', 'gr-rosca-composicao');
-      var desenho = no(doc, 'div', 'gr-rosca-desenho');
-      var svg = svgNo(doc, 'svg', 'gr-rosca-svg');
-      svg.setAttribute('viewBox', '0 0 240 240');
-      svg.setAttribute('role', 'group');
-      svg.setAttribute('aria-label', 'Unidades entregues por produto: ' + plural(m.total, 'unidade entregue', 'unidades entregues'));
-      var pista = svgNo(doc, 'circle', 'gr-rosca-pista');
-      circuloRosca(pista);
-      svg.appendChild(pista);
-
-      var centro = no(doc, 'div', 'gr-rosca-centro');
-      var numero = m.total.toLocaleString('pt-BR');
-      centro.appendChild(no(doc, 'strong', 'gr-rosca-total' + (numero.length > 6 ? ' gr-rosca-total-longo' : ''), numero));
-      centro.appendChild(no(doc, 'span', 'gr-rosca-descricao', 'Unidades entregues'));
-
-      var legenda = no(doc, 'ul', 'gr-rosca-legenda');
+      var rosca = estruturaRosca(doc, m.total, 'Unidades entregues por produto: ' + plural(m.total, 'unidade entregue', 'unidades entregues'), 'Unidades entregues');
+      var composicao = rosca.composicao, desenho = rosca.desenho, svg = rosca.svg, legenda = rosca.legenda;
       legenda.setAttribute('id', 'legendaEntregas');
       legenda.setAttribute('aria-label', 'Produtos por material, unidades entregues e participação no total; Outros reúne os materiais fora do top 5');
       var pares = [];
-      function destacar(indice) {
-        composicao.classList.toggle('gr-rosca-em-destaque', indice >= 0);
-        pares.forEach(function (p, i) {
-          p.botao.classList.toggle('is-ativo', i === indice);
-          if (p.segmento) p.segmento.classList.toggle('is-ativo', i === indice);
-        });
-      }
-      function restaurar() {
-        var indice = -1;
-        pares.forEach(function (p, i) { if (doc.activeElement === p.botao || doc.activeElement === p.segmento) indice = i; });
-        destacar(indice);
-      }
+      var destaque = destaqueRosca(doc, composicao, pares);
+      var destacar = destaque.destacar, restaurar = destaque.restaurar;
       var deslocamento = 0;
       itens.forEach(function (b, indice) {
         var fracao = b.quantidade / m.total;
@@ -373,15 +363,7 @@
         var leitura = b.leitura + ': ' + b.texto + ', ' + percentual + ' do total';
         var segmento = null;
         if (b.quantidade > 0) {
-          segmento = svgNo(doc, 'circle', 'gr-rosca-segmento');
-          circuloRosca(segmento);
-          segmento.setAttribute('pathLength', '100');
-          segmento.setAttribute('stroke', cor);
-          segmento.setAttribute('stroke-dasharray', String(fracao * 100) + ' ' + String(100 - fracao * 100));
-          segmento.setAttribute('stroke-dashoffset', String(-deslocamento));
-          segmento.setAttribute('transform', 'rotate(-90 120 120)');
-          segmento.setAttribute('tabindex', '0');
-          segmento.setAttribute('role', 'img');
+          segmento = segmentoRosca(doc, fracao, deslocamento, cor);
           if (b.materialId) segmento.setAttribute('data-material-id', String(b.materialId));
           else segmento.setAttribute('data-outros', 'true');
           segmento.setAttribute('aria-label', leitura);
@@ -423,31 +405,7 @@
         botao.addEventListener('blur', restaurar);
         botao.addEventListener('click', function () { destacar(indice); });
       });
-      // Reflexo decorativo sobre os arcos, sem reduzir nenhuma participação.
-      var defs = svgNo(doc, 'defs');
-      var gradiente = svgNo(doc, 'linearGradient');
-      gradiente.setAttribute('id', 'gr-entregas-reflexo');
-      gradiente.setAttribute('x1', '0');
-      gradiente.setAttribute('y1', '0');
-      gradiente.setAttribute('x2', '0');
-      gradiente.setAttribute('y2', '1');
-      [['0%', '0.22'], ['48%', '0'], ['100%', '0.035']].forEach(function (valor) {
-        var stop = svgNo(doc, 'stop');
-        stop.setAttribute('offset', valor[0]);
-        stop.setAttribute('stop-color', '#ffffff');
-        stop.setAttribute('stop-opacity', valor[1]);
-        gradiente.appendChild(stop);
-      });
-      defs.appendChild(gradiente);
-      svg.appendChild(defs);
-      var reflexo = svgNo(doc, 'circle', 'gr-rosca-reflexo');
-      circuloRosca(reflexo);
-      reflexo.setAttribute('stroke', 'url(#gr-entregas-reflexo)');
-      reflexo.setAttribute('aria-hidden', 'true');
-      svg.appendChild(reflexo);
-      desenho.appendChild(svg);
-      desenho.appendChild(centro);
-      composicao.appendChild(desenho);
+      montarDesenhoRosca(doc, svg, desenho, rosca.centro, composicao, 'gr-entregas-reflexo');
       var colunaLegenda = no(doc, 'div', 'gr-rosca-legenda-coluna');
       colunaLegenda.appendChild(legenda);
       var nota = no(doc, 'p', 'gr-rosca-arredondamento', 'Percentuais arredondados.');

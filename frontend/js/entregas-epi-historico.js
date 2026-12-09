@@ -16,6 +16,7 @@
   var TRACO = '—';
   var DATA = /^\d{4}-\d{2}-\d{2}$/;
   var BUSCA_MAXIMA = 100;
+  var PaginaBase = typeof module !== 'undefined' && module.exports ? require('./pagina-base') : global.EpiPaginaBase;
 
   var STATUS = Object.freeze({
     VALIDO: Object.freeze({ rotulo: 'Válido', estilo: 'background:rgba(52,199,89,0.12);color:#1A7A35' }),
@@ -119,13 +120,7 @@
       return TEXTOS.FALHA;
     },
     paginacao: function (d, quantidade) {
-      var pagina = inteiroPositivo(d.pagina) ? d.pagina : 1;
-      var limite = inteiroPositivo(d.limite) ? d.limite : LIMITE;
-      var total = typeof d.total === 'number' && d.total >= 0 ? d.total : quantidade;
-      if (!quantidade) return { texto: '', anterior: pagina > 1, proxima: false };
-      var de = (pagina - 1) * limite + 1;
-      var ate = (pagina - 1) * limite + quantidade;
-      return { texto: de + '–' + ate + ' de ' + total, anterior: pagina > 1, proxima: ate < total };
+      return PaginaBase.paginacao(d, quantidade, LIMITE);
     },
     rotuloStatus: function (s) { return statusPermitido(s) ? STATUS[s].rotulo : TRACO; },
     textoDias: diasTexto,
@@ -148,17 +143,7 @@
 
   // ─── Render (nós e texto) ─────────────────────────────────────────
   function no(doc, tag, atributos, filhos) {
-    var el = doc.createElement(tag);
-    Object.keys(atributos || {}).forEach(function (k) {
-      var v = atributos[k];
-      if (v === null || v === undefined || v === false) return;
-      el.setAttribute(k, String(v));
-    });
-    (filhos || []).forEach(function (f) {
-      if (f === null || f === undefined || f === false) return;
-      el.appendChild(typeof f === 'string' ? doc.createTextNode(f) : f);
-    });
-    return el;
+    return PaginaBase.criarNo(doc, tag, atributos, filhos);
   }
 
   var render = {

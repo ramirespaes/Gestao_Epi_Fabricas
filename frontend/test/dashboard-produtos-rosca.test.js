@@ -84,6 +84,8 @@ test('produtos/rosca: foco, hover e botão nativo destacam o mesmo material com 
   assert.equal(a[0].getAttribute('tabindex'),'0');assert.equal(a[0].querySelector('title').textContent,a[0].getAttribute('aria-label'));assert.equal(a[0].getAttribute('role'),'img');
   assert.equal(b[0].getAttribute('type'),'button');
   await a[0].disparar('focus');assert.ok(b[0].classList.contains('is-ativo'));
+  await a[1].disparar('mouseenter');assert.ok(b[1].classList.contains('is-ativo'));
+  await b[1].disparar('focus');assert.ok(a[1].classList.contains('is-ativo'));
   await b[1].disparar('mouseenter');assert.ok(a[1].classList.contains('is-ativo'));assert.ok(!a[0].classList.contains('is-ativo'));
   await b[1].disparar('mouseleave');assert.ok(!a[1].classList.contains('is-ativo'));
   await b[2].disparar('click');assert.ok(a[2].classList.contains('is-ativo'));

@@ -238,17 +238,8 @@
 
   // ─── Render: a marcação do HTML aprovado, só com nós e texto ───────
   function no(doc, tag, atributos, filhos) {
-    var el = doc.createElement(tag);
-    Object.keys(atributos || {}).forEach(function (k) {
-      var v = atributos[k];
-      if (v === null || v === undefined || v === false) return;
-      el.setAttribute(k, String(v));
-    });
-    (filhos || []).forEach(function (f) {
-      if (f === null || f === undefined || f === false) return;
-      el.appendChild(typeof f === 'string' ? doc.createTextNode(f) : f);
-    });
-    return el;
+    var base = typeof module !== 'undefined' && module.exports ? require('./pagina-base') : global.EpiPaginaBase;
+    return base.criarNo(doc, tag, atributos, filhos);
   }
   function svg(doc, atributos, partes) {
     var s = doc.createElementNS(SVG_NS, 'svg');

@@ -21,6 +21,37 @@
     return d || global.document;
   }
 
+  function obterHttp(modulo) {
+    var cliente = global.EpiHttp;
+    if (!cliente) throw new Error('EpiHttp não carregado: inclua js/api-http.js antes de js/' + modulo + '.js');
+    return cliente;
+  }
+
+  function criarNo(doc, tag, atributos, filhos) {
+    var el = doc.createElement(tag);
+    Object.keys(atributos || {}).forEach(function (k) {
+      var v = atributos[k];
+      if (v === null || v === undefined || v === false) return;
+      el.setAttribute(k, String(v));
+    });
+    (filhos || []).forEach(function (f) {
+      if (f === null || f === undefined || f === false) return;
+      el.appendChild(typeof f === 'string' ? doc.createTextNode(f) : f);
+    });
+    return el;
+  }
+
+  function paginacao(d, quantidade, limitePadrao) {
+    function inteiroPositivo(v) { return typeof v === 'number' && Math.floor(v) === v && v > 0; }
+    var pagina = inteiroPositivo(d.pagina) ? d.pagina : 1;
+    var limite = inteiroPositivo(d.limite) ? d.limite : limitePadrao;
+    var total = typeof d.total === 'number' && d.total >= 0 ? d.total : quantidade;
+    if (!quantidade) return { texto: '', anterior: pagina > 1, proxima: false };
+    var de = (pagina - 1) * limite + 1;
+    var ate = (pagina - 1) * limite + quantidade;
+    return { texto: de + '–' + ate + ' de ' + total, anterior: pagina > 1, proxima: ate < total };
+  }
+
   // Overlay em <button> (S6848): focável e exposto só com o menu aberto. Overlays em <div> não mudam.
   function sincronizarOverlay(doc) {
     var overlay = typeof doc.querySelector === 'function' ? doc.querySelector('.mobile-overlay') : null;
@@ -76,6 +107,9 @@
   }
 
   global.EpiPaginaBase = {
+    obterHttp: obterHttp,
+    criarNo: criarNo,
+    paginacao: paginacao,
     toggleSidebar: toggleSidebar,
     closeMobileMenu: closeMobileMenu,
     showToast: showToast,
