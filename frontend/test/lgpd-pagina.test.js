@@ -4,7 +4,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { abrirPagina, semComentariosHtml, arquivosLocaisDe } = require('./helpers/dom-pagina');
+const { abrirPagina, semComentariosHtml, arquivosLocaisDe, lerComMoldura } = require('./helpers/dom-pagina');
 const { lerAllowlist } = require('../publicacao/empacotar');
 
 /**
@@ -387,7 +387,8 @@ describe('funções sem backend ficam explicitamente indisponíveis', () => {
 
 describe('menu da própria página', () => {
   test('o item LGPD é estático (data-pagina="lgpd", ativo) e aparece só com a permissão; o restante do menu é o das páginas integradas', async () => {
-    const html = ler(ARQUIVO);
+    // O menu nasce no módulo da moldura: confere a marcação efetivamente montada.
+    const html = lerComMoldura(ARQUIVO);
     assert.match(html, /<a class="active" role="link" tabindex="0" aria-current="page" data-pagina="lgpd" style="display:none">/);
     assert.match(html, /<a href="\.\.\/portal\/inicio\.html"/);
     assert.match(html, /<a href="config\.html" data-pagina="config" style="display:none">/);

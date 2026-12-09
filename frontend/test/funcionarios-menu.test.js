@@ -121,9 +121,16 @@ describe('funcionarios.html — moldura padrão de navegação', () => {
 
   test('carrega a folha comum e tem os componentes da moldura: layout, sidebar, conteúdo, topbar e botão do menu no celular, sem manipulador inline', () => {
     assert.match(html, /<link rel="stylesheet" href="\.\.\/css\/main\.css">/);
-    for (const trecho of ['<div class="layout">', '<aside class="sidebar">', '<nav class="nav">', '<main class="content">', '<div class="mobile-overlay"', '<div class="mobile-topbar">', 'class="mobile-global-menu"']) {
+    for (const trecho of ['<div class="layout">', '<aside class="sidebar">', '<nav class="nav">', '<main class="content" style="display:none">', '<div class="mobile-overlay"']) {
       assert.ok(html.includes(trecho), trecho);
     }
+    // Topo e botão do celular nascem no módulo da moldura: conferidos na página montada.
+    const pg = abrirPagina('pages/funcionarios.html');
+    assert.equal(pg.consulta('.mobile-topbar').length, 1, 'topo do celular');
+    const botao = pg.consulta('.mobile-global-menu');
+    assert.equal(botao.length, 1, 'botão do menu no celular');
+    assert.equal(botao[0].id, 'menuCelular');
+    assert.equal(botao[0].hasAttribute('onclick'), false);
     assert.equal(/onclick=|oninput=/.test(html), false, 'o menu do celular é ligado por addEventListener');
     assert.match(html, /<script src="\.\.\/js\/tema\.js"><\/script>/);
   });
@@ -167,7 +174,7 @@ describe('funcionarios.html — moldura padrão de navegação', () => {
     assert.equal(miolo[1].split('placeholder="Buscar por nome, matrícula, setor, cargo ou GHE"' + BUSCA_ROTULADA).length - 1, 1, 'a busca rotulada aparece uma vez');
     const semAcrescimos = miolo[1].replace(CORPO_COM_DATA, CORPO_APROVADO).replace(FILTRO, '').replace(OLHO_ABRE, '              ').replace(OLHO_FECHA, '').replace(CONTADOR_COM_STATUS, CONTADOR_APROVADO).replace(PAGINACAO, '').replace(BUSCA_ROTULADA, '>');
     assert.equal(sha(semAcrescimos), MIOLO_SHA);
-    const principal = html.slice(html.indexOf('<main class="content">'), html.indexOf('</main>'));
+    const principal = html.slice(html.indexOf('<main class="content" style="display:none">'), html.indexOf('</main>'));
     for (const id of ['estadoPagina', 'conteudoProtegido', 'toasts']) assert.ok(principal.includes(`id="${id}"`), `#${id} dentro de main.content`);
     assert.ok(html.indexOf('id="telaSessao"') < html.indexOf('<div class="layout">'), 'a tela de verificação da sessão continua fora da moldura');
   });

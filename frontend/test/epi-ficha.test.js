@@ -18,7 +18,8 @@ const F = require('../js/epi-ficha');
 
 const BASE = 'http://localhost:3000/api';
 const RAIZ = path.join(__dirname, '..');
-const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+const { lerComMoldura, molduraParaScriptIsolado } = require('./helpers/dom-pagina');
+const ler = (rel) => rel.startsWith('pages/') ? lerComMoldura(rel) : fs.readFileSync(path.join(RAIZ, rel), 'utf8');
 const CPF = '52998224725';
 
 const resposta = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) });
@@ -729,7 +730,7 @@ describe('página integrada — epi-ficha.html (estático)', () => {
 
   test('carrega os módulos reais na ordem e não carrega db-api.js, main.js nem xlsx de CDN', () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/epi-ficha.js']);
+    assert.deepEqual(scripts, ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/epi-ficha.js']);
     for (const proibido of [/db-api\.js/, /main\.js/, /xlsx/i, /cdn\.jsdelivr/]) assert.doesNotMatch(html, proibido);
   });
 
@@ -808,16 +809,17 @@ function abrirPaginaDaFicha(permissoes, perfil = 'USUARIO') {
   const mapa = {};
   const el = (id) => (mapa[id] = mapa[id] || {
     id, value: '', textContent: '', innerHTML: '', disabled: false, checked: false, style: { display: ocultos.has(id) ? 'none' : '' },
-    classList: { add() {}, remove() {} }, addEventListener() {}, appendChild() {}, scrollIntoView() {},
+    classList: { add() {}, remove() {} }, addEventListener() {}, setAttribute() {}, appendChild() {}, scrollIntoView() {},
     getContext: () => ({ clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} }),
   });
   const links = ['dashboard', 'materials', 'epiFicha', 'employeeHistory'].map((p) => ({ style: { display: 'none' }, getAttribute: (k) => (k === 'data-pagina' ? p : null) }));
   const contexto = { empresa: { id: 3, nome: 'Empresa', cnpj: '11222333000181' }, usuario: { id: 7, nome: 'Pessoa', email: 'p@exemplo.invalid', perfil } };
   const sessao = { montar: async () => contexto, sessaoEncerrada() { chamadasHttp.push('sessaoEncerrada'); } };
+  const moldura = molduraParaScriptIsolado('pages/epi-ficha.html');
   const sandbox = {
     document: { getElementById: el, createElement: () => ({ value: '', textContent: '' }), querySelectorAll: () => links },
-    window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
-    EpiHttp, EpiPermissoes, EpiFicha: F, EpiSessaoEmpresarial: sessao,
+    window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
+    EpiMolduraPaginas: moldura, EpiHttp, EpiPermissoes, EpiFicha: F, EpiSessaoEmpresarial: sessao,
     console, Promise, String, Number, Array, Object, JSON, Math, crypto: globalThis.crypto,
   };
   // No navegador os módulos e a página compartilham o window; aqui os módulos vivem no realm do teste.
@@ -1187,10 +1189,11 @@ describe('12D-3 — página da entrega direta com a posição (DOM simulado, flu
     const links = ['dashboard', 'materials', 'epiFicha'].map((p) => ({ style: { display: 'none' }, getAttribute: (k) => (k === 'data-pagina' ? p : null) }));
     const contexto = { empresa: { id: 3, nome: 'Empresa', cnpj: '11222333000181' }, usuario: { id: 7, nome: 'Pessoa', email: 'p@exemplo.invalid', perfil: 'USUARIO' } };
     const sessao = { montar: async () => contexto, sessaoEncerrada() { requisicoes.push({ metodo: 'EVENTO', caminho: 'sessaoEncerrada' }); } };
+    const moldura = molduraParaScriptIsolado('pages/epi-ficha.html');
     const sandbox = {
       document: { getElementById: el, createElement: () => ({ value: '', textContent: '' }), querySelectorAll: () => links },
-      window: { SAFEWORK_PORTAL_API_BASE_URL: BASE },
-      EpiHttp, EpiPermissoes, EpiFicha: F, EpiSessaoEmpresarial: sessao,
+      window: { EpiMolduraPaginas: moldura, SAFEWORK_PORTAL_API_BASE_URL: BASE },
+      EpiMolduraPaginas: moldura, EpiHttp, EpiPermissoes, EpiFicha: F, EpiSessaoEmpresarial: sessao,
       console, Promise, String, Number, Array, Object, JSON, Math, crypto: globalThis.crypto,
     };
     globalThis.EpiSessaoEmpresarial = sessao;

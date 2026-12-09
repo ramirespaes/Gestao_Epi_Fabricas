@@ -248,7 +248,11 @@ describe('Gestão de Usuários — página (DOM simulado, sessão e permissões 
     assert.equal(pg.visivel('conteudoProtegido'), false);
     assert.deepEqual(listagens(pg), []);
     assert.equal(pg.texto('estadoPagina'), P.MENSAGENS.SEM_ACESSO);
-    assert.equal(pg.visivel('estadoPagina'), true);
+    // Grupo D: sem permissão o main fica oculto; o mesmo aviso global aparece na tela de sessão, em alerta.
+    assert.equal(pg.visivelNo(pg.consulta('main.content')[0]), false);
+    assert.equal(pg.visivel('telaSessao'), true);
+    assert.equal(pg.texto('telaSessaoMensagem'), P.MENSAGENS.SEM_ACESSO);
+    assert.equal(pg.el('telaSessaoMensagem').getAttribute('role'), 'alert');
     const admin = await pronta({ perfil: 'ADMINISTRADOR', usuarios: false });
     assert.deepEqual(listagens(admin), [], 'o nome do perfil não abre a página');
   });
@@ -433,7 +437,7 @@ describe('Gestão de Usuários — integração estática (menu, autoridade, scr
     assert.match(html, /<title>Gestão de EPI<\/title>/);
     assert.match(html, /id="telaSessao"/);
     assert.match(html, /<a href="\.\.\/portal\/inicio\.html">/);
-    assert.deepEqual(scriptsDe(html).filter((s) => s.src).map((s) => s.src), ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/grupos-acesso.js', '../js/usuarios.js', '../js/gestao-usuarios.js', '../js/permissoes-usuario.js']);
+    assert.deepEqual(scriptsDe(html).filter((s) => s.src).map((s) => s.src), ['../js/tema.js', '../js/api-http.js', '../portal/config.js', '../js/sessao-empresarial.js', '../js/permissoes-efetivas.js', '../js/suporte-notificacoes.js', '../js/pagina-base.js', '../js/moldura-paginas.js', '../js/grupos-acesso.js', '../js/usuarios.js', '../js/gestao-usuarios.js', '../js/permissoes-usuario.js']);
     assert.equal(/db-api\.js|main\.js|<script[^>]+src=["']https?:/.test(semComentariosHtml(semComentarios(html))), false);
     assert.ok(html.includes(LINK_ATIVO));
     assert.ok(html.includes('<a href="user-admin.html" data-pagina="userAdmin" style="display:none">'), 'as seis telas antigas continuam no menu');

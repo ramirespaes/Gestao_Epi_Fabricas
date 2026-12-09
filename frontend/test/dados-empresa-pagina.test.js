@@ -4,7 +4,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { abrirPagina, semComentariosHtml } = require('./helpers/dom-pagina');
+const { abrirPagina, semComentariosHtml, lerComMoldura } = require('./helpers/dom-pagina');
 
 /**
  * Dados da Empresa (F2) — a página pages/company-data.html no harness de DOM, com API simulada.
@@ -473,7 +473,8 @@ describe('logotipo (somente previsão visual — F4/F5)', () => {
 
 describe('navegação da própria página', () => {
   test('o item "Dados da Empresa" do menu aponta para a própria página e o menu usa data-pagina="companyData"', () => {
-    const html = fs.readFileSync(path.join(RAIZ, ARQUIVO), 'utf8');
+    // O menu nasce no módulo da moldura: confere a marcação efetivamente montada.
+    const html = lerComMoldura(ARQUIVO);
     assert.match(html, /<a[^>]*data-pagina="companyData"[^>]*>/);
     assert.match(html, /<a[^>]*class="active"[^>]*data-pagina="companyData"|<a[^>]*data-pagina="companyData"[^>]*class="active"/);
     assert.match(html, /<a href="\.\.\/portal\/inicio\.html"/);

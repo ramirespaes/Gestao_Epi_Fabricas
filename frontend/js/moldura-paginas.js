@@ -6,6 +6,27 @@
   var ITENS = [["section","Visão geral"],["link","dashboard","dashboard.html","blue","dashboard","Dashboard"],["link","reports","reports.html","indigo","analytics","Relatórios"],["section","Estoque"],["link","materials","materials.html","teal","inventory_2","Gestão de estoque"],["pending","orange","shopping_cart","Compras / Entradas"],["link","stockValidity","stock-validity.html","red","event_busy","Validade de estoque"],["link","availableItems","available-items.html","green","checklist","Análise de estoque"],["link","operations","operations.html","gray","receipt_long","Operações de estoque"],["link","employeeGroups","employee-groups.html","purple","group_work","Gestão de GHE"],["pending","purple","rule_settings","Regras Função / Setor"],["section","Entregas"],["link","deliveredItems","delivered-items.html","green","inventory","EPIs Entregues"],["link","epiFicha","epi-ficha.html","brown","description","Ficha de EPI"],["link","funcionarios","funcionarios.html","teal","people","Cadastro de Colaboradores"],["link","employeeHistory","employee-history.html","blue","history","Histórico de Funcionários"],["section","Solicitações"],["pending","blue","badge","Autoatendimento (Totem)"],["link","request","request.html","blue","assignment","Pedido de EPI"],["link","supervisorApproval","supervisor-approval.html","orange","fact_check","Aprovação da Segurança do Trabalho"],["link","stockRequests","stock-requests.html","red","playlist_add_check_circle","Entregas por solicitação"],["section","Administração"],["link","grupos-acesso","grupos-acesso.html","indigo","groups","Grupos de Acesso"],["link","grupo-permissoes","grupo-permissoes.html","indigo","lock_person","Permissões do Grupo"],["link","grupo-usuarios","grupo-usuarios.html","indigo","group_add","Integrantes do Grupo"],["link","autorizacoes-individuais","autorizacoes-individuais.html","indigo","verified_user","Autorizações Individuais"],["link","importEmployees","import-employees.html","green","upload_file","Importar Funcionários"],["link","newUser","new-user.html","green","person_add","Novo Usuário"],["link","userAdmin","user-admin.html","indigo","group","Administração de Usuários"],["link","gestaoUsuarios","gestao-usuarios.html","indigo","manage_accounts","Gestão de Usuários"],["link","config","config.html","gray","settings","Configurações"],["pending","teal","support_agent","Suporte"],["pending","blue","mark_email_read","Gestão de E-mails"],["pending","indigo","privacy_tip","Privacidade / LGPD"],["home","../portal/inicio.html","blue","home","Início"]];
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
+  // Páginas abertas pelo menu dinâmico (permissoes-efetivas.js) trazem o próprio item: no lugar do pendente
+  // (['trocar', rótulo]) ou logo depois de Configurações (['apos', página]). Nas demais páginas o menu é ITENS.
+  var DADOS_EMPRESA = ['link', 'companyData', 'company-data.html', 'teal', 'apartment', 'Dados da Empresa'];
+  var VARIANTES = {
+    atendimentoToken: [['trocar', 'Autoatendimento (Totem)', ['link', 'atendimentoToken', 'atendimento-token.html', 'blue', 'badge', 'Atendimento Token']]],
+    companyData: [['apos', 'config', DADOS_EMPRESA]],
+    lgpd: [['apos', 'config', DADOS_EMPRESA], ['trocar', 'Privacidade / LGPD', ['link', 'lgpd', 'lgpd.html', 'indigo', 'privacy_tip', 'Privacidade / LGPD']]],
+    support: [['trocar', 'Suporte', ['link', 'support', 'support.html', 'teal', 'support_agent', 'Suporte']]],
+  };
+
+  function itensDaPagina(pagina) {
+    var itens = ITENS.slice();
+    (VARIANTES[pagina] || []).forEach(function (v) {
+      for (var i = 0; i < itens.length; i += 1) {
+        if (v[0] === 'trocar' && itens[i][0] === 'pending' && itens[i][3] === v[1]) { itens[i] = v[2]; return; }
+        if (v[0] === 'apos' && itens[i][0] === 'link' && itens[i][1] === v[1]) { itens.splice(i + 1, 0, v[2]); return; }
+      }
+    });
+    return itens;
+  }
+
   function elemento(doc, tag, classe, texto) {
     var el = doc.createElement(tag);
     if (classe) el.className = classe;
@@ -19,7 +40,7 @@
 
   function montarMenu(doc, pagina) {
     var nav = elemento(doc, 'nav', 'nav');
-    ITENS.forEach(function (item) {
+    itensDaPagina(pagina).forEach(function (item) {
       if (item[0] === 'section') {
         nav.appendChild(elemento(doc, 'div', 'nav-section', item[1]));
         return;
@@ -83,8 +104,9 @@
     return topo;
   }
 
-  function montarBotao(doc) {
+  function montarBotao(doc, id) {
     var botao = elemento(doc, 'button', 'mobile-global-menu');
+    if (id) botao.id = id;
     botao.setAttribute('type', 'button');
     botao.setAttribute('aria-label', 'Abrir menu');
     var svg = doc.createElementNS(SVG_NS, 'svg');
@@ -104,15 +126,16 @@
     return botao;
   }
 
-  function montar(pagina) {
+  // `opcoes.idBotao` preserva o ID que a página já dava ao botão do menu móvel.
+  function montar(pagina, opcoes) {
     var doc = global.document;
     var layout = doc.querySelector('.layout');
     var conteudo = layout && layout.querySelector('.content');
-    if (!conteudo || doc.querySelector('.sidebar') || !global.EpiPaginaBase || !ITENS.some(function (item) { return item[0] === 'link' && item[1] === pagina; })) return false;
+    if (!conteudo || doc.querySelector('.sidebar') || !global.EpiPaginaBase || !itensDaPagina(pagina).some(function (item) { return item[0] === 'link' && item[1] === pagina; })) return false;
     try {
       // Construir antes de inserir mantém o bloqueio estático se houver falha.
       var topo = montarTopo(doc, pagina);
-      var botao = montarBotao(doc);
+      var botao = montarBotao(doc, opcoes && opcoes.idBotao);
       var lateral = elemento(doc, 'aside', 'sidebar');
       lateral.appendChild(montarMarca(doc));
       lateral.appendChild(montarMenu(doc, pagina));
@@ -135,6 +158,19 @@
     if (conteudo) conteudo.style.display = 'none';
     if (mensagem && texto) texto.textContent = mensagem;
     if (tela) tela.style.display = 'flex';
+  }
+
+  // Negação ou falha do RBAC: o conteúdo segue bloqueado e a tela anuncia o alerta com o caminho de volta ao Portal.
+  function avisarBloqueio(mensagem) {
+    var doc = global.document;
+    var texto = doc.getElementById('telaSessaoMensagem');
+    var portal = doc.getElementById('telaSessaoPortal');
+    manterBloqueio(mensagem);
+    if (texto) {
+      texto.setAttribute('role', 'alert');
+      texto.setAttribute('aria-live', 'assertive');
+    }
+    if (portal) portal.style.display = '';
   }
 
   function liberarConteudo() {
@@ -182,6 +218,6 @@
   }
 
   global.EpiMolduraPaginas = {
-    montar: montar, manterBloqueio: manterBloqueio, liberarConteudo: liberarConteudo, elementosSessao: elementosSessao, iniciarSessao: iniciarSessao,
+    montar: montar, manterBloqueio: manterBloqueio, avisarBloqueio: avisarBloqueio, liberarConteudo: liberarConteudo, elementosSessao: elementosSessao, iniciarSessao: iniciarSessao,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

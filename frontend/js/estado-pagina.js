@@ -117,7 +117,7 @@
    * Abre a página só depois da sessão e das permissões confirmadas.
    *
    * @param {{pagina: string,
-   *          elementos: {tela, mensagem, linkPortal, conteudo, estado, links},
+   *          elementos: {tela, mensagem, linkPortal, conteudo, estado, links, principal?},
    *          aoEncerrar?: Function, janela?: object}} opcoes
    * @returns {Promise<{contexto: object, permissoes: object, podeAlterar: boolean} | null>}
    *   null: nada foi liberado (sem sessão, sem acesso, falha ou outro contexto).
@@ -127,23 +127,39 @@
     var el = o.elementos || {};
     var aoEncerrarPagina = typeof o.aoEncerrar === 'function' ? o.aoEncerrar : function () {};
     ocultar(el.conteudo);
+    ocultar(el.principal);
+
+    // Opcional: nas páginas cujo estado fica dentro do main, a tela estática
+    // comunica o estado seguro enquanto o main continua oculto.
+    function estadoSeguro(tipo, texto) {
+      mostrar(el.estado, tipo, texto);
+      if (!el.principal) return;
+      if (el.mensagem) {
+        el.mensagem.textContent = texto || MENSAGENS[tipo];
+        el.mensagem.setAttribute('role', ALERTA[tipo] ? 'alert' : 'status');
+        el.mensagem.setAttribute('aria-live', ALERTA[tipo] ? 'assertive' : 'polite');
+      }
+      if (el.linkPortal) el.linkPortal.style.display = ALERTA[tipo] ? '' : 'none';
+      if (el.tela) el.tela.style.display = 'flex';
+    }
 
     function encerrar() {
       ocultar(el.conteudo);
+      ocultar(el.principal);
       limpar(el.estado);
       aoEncerrarPagina();
     }
 
     var contexto = await sessao().montar({
       elementos: {
-        tela: el.tela, mensagem: el.mensagem, linkPortal: el.linkPortal, conteudo: el.conteudo,
+        tela: el.tela, mensagem: el.mensagem, linkPortal: el.linkPortal, conteudo: el.principal || el.conteudo,
       },
       aoEncerrar: encerrar,
       janela: o.janela,
     });
     if (!contexto) return null;
 
-    mostrar(el.estado, TIPOS.CARREGANDO, MENSAGENS.verificandoPermissoes);
+    estadoSeguro(TIPOS.CARREGANDO, MENSAGENS.verificandoPermissoes);
     var avisado = false;
     var acesso = await permissoes().prepararPagina({
       pagina: o.pagina,
@@ -151,17 +167,21 @@
       links: el.links,
       aviso: function (texto) {
         avisado = true;
-        mostrar(el.estado, texto === permissoes().MENSAGENS.SEM_ACESSO ? TIPOS.ACESSO_NEGADO : TIPOS.ERRO, texto);
+        estadoSeguro(texto === permissoes().MENSAGENS.SEM_ACESSO ? TIPOS.ACESSO_NEGADO : TIPOS.ERRO, texto);
       },
     });
     if (!acesso) {
       // Sem aviso, o único caminho é o 401: prepararPagina já mandou ao Portal.
-      if (!avisado) mostrar(el.estado, TIPOS.SESSAO_INVALIDA);
+      if (!avisado) estadoSeguro(TIPOS.SESSAO_INVALIDA);
       return null;
     }
 
     limpar(el.estado);
     exibir(el.conteudo);
+    if (el.principal) {
+      exibir(el.principal);
+      ocultar(el.tela);
+    }
     return { contexto: contexto, permissoes: acesso.permissoes, podeAlterar: acesso.podeAlterar };
   }
 
@@ -169,6 +189,7 @@
   function sessaoEncerrada(elementos) {
     var el = elementos || {};
     ocultar(el.conteudo);
+    ocultar(el.principal);
     if (el.estado) mostrar(el.estado, TIPOS.SESSAO_INVALIDA);
     sessao().sessaoEncerrada();
   }
