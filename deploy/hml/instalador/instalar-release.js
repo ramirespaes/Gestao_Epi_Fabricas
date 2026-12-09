@@ -744,21 +744,26 @@ async function instalarSobTrava({ cfg, comp, componente, rel, reaisPersistentes,
       journal.encerrar('CONCLUIDA');
       return { resultado: 'INSTALADA', componente, rotulo: rel.rotulo, commit: rel.commit, anterior: anteriorRotulo, atestadoManual: (pos.autorizacao || pre).atestadoManual, avisos };
     } catch (falha) {
-      if (falha && falha.tratado) throw falha;
-      if (journal.reiniciou) {
-        // O serviço já foi (ou começou a ser) reiniciado: desfazer só o link deixaria o processo numa release e o
-        // link em outra. A única saída é voltar à release de antes com reinício e prova, ou ficar crítico.
-        const pos = { ok: false, motivo: 'INTERNO', detalhe: falha.code || falha.message, tentativas: 0 };
-        return await recuperarOuCritico({ ctx, comp, componente, rel, anteriorRotulo, restaurarAnterior, estado, antes, deps, agora, pre, opcoes, journal, reaisPersistentes, pos });
-      }
-      const desfeito = desfazer();
-      fecharFalha(journal, desfeito, { motivo: 'POS_TROCA', desfeito });
-      throw erro('FALHA_POS_TROCA', `falha inesperada depois da troca (${falha.codigo || falha.code || falha.message});${desfeito ? 'o link voltou para a release anterior' : 'o link NÃO pôde ser restaurado, verifique manualmente (a próxima operação reconcilia pelo diário)'}`, { desfeito, causa: falha.codigo || falha.code || falha.name });
+      return await tratarFalhaPosTroca(falha, journal, desfazer,
+        (pos) => recuperarOuCritico({ ctx, comp, componente, rel, anteriorRotulo, restaurarAnterior, estado, antes, deps, agora, pre, opcoes, journal, reaisPersistentes, pos }),
+        'o link voltou para a release anterior');
     }
   } catch (falha) {
     if (!journal.decidido) journal.encerrar('FALHOU', { motivo: falha.codigo || falha.code || 'ERRO' });
     throw falha;
   }
+}
+
+// Depois de iniciar o reinício, restaurar apenas o link deixaria processo e link em releases diferentes.
+async function tratarFalhaPosTroca(falha, journal, desfazer, recuperar, mensagemDesfeito) {
+  if (falha && falha.tratado) throw falha;
+  if (journal.reiniciou) {
+    const pos = { ok: false, motivo: 'INTERNO', detalhe: falha.code || falha.message, tentativas: 0 };
+    return await recuperar(pos);
+  }
+  const desfeito = desfazer();
+  fecharFalha(journal, desfeito, { motivo: 'POS_TROCA', desfeito });
+  throw erro('FALHA_POS_TROCA', `falha inesperada depois da troca (${falha.codigo || falha.code || falha.message});${desfeito ? mensagemDesfeito : 'o link NÃO pôde ser restaurado, verifique manualmente (a próxima operação reconcilia pelo diário)'}`, { desfeito, causa: falha.codigo || falha.code || falha.name });
 }
 
 // Recupera voltando à release de antes da operação (com reinício e prova). Se a própria recuperação falhar de forma
@@ -981,16 +986,9 @@ async function reverterSobTrava({ comp, componente, reaisPersistentes, opcoes, d
       journal.encerrar('CONCLUIDA');
       return { resultado: 'REVERTIDA', componente, rotulo: anteriorRotulo, commit: meta.commit, anterior: atualRotulo, atestadoManual: autorizacao.atestadoManual, avisos };
     } catch (falha) {
-      if (falha && falha.tratado) throw falha;
-      if (journal.reiniciou) {
-        // O reinício já aconteceu: voltar só o link deixaria o processo e o link em releases diferentes. Volta-se à
-        // release de antes da operação com reinício e prova, ou o estado fica crítico.
-        const pos = { ok: false, motivo: 'INTERNO', detalhe: falha.code || falha.message, tentativas: 0 };
-        return await recuperarOuCritico({ ctx, comp, componente, rel: { rotulo: anteriorRotulo }, anteriorRotulo: atualRotulo, restaurarAnterior: anteriorRotulo, estado, antes, deps, agora, pre, opcoes, journal, reaisPersistentes, pos });
-      }
-      const desfeito = desfazer();
-      fecharFalha(journal, desfeito, { motivo: 'POS_TROCA', desfeito });
-      throw erro('FALHA_POS_TROCA', `falha inesperada depois da troca (${falha.codigo || falha.code || falha.message});${desfeito ? 'o link voltou para a release que estava em uso' : 'o link NÃO pôde ser restaurado, verifique manualmente (a próxima operação reconcilia pelo diário)'}`, { desfeito, causa: falha.codigo || falha.code || falha.name });
+      return await tratarFalhaPosTroca(falha, journal, desfazer,
+        (pos) => recuperarOuCritico({ ctx, comp, componente, rel: { rotulo: anteriorRotulo }, anteriorRotulo: atualRotulo, restaurarAnterior: anteriorRotulo, estado, antes, deps, agora, pre, opcoes, journal, reaisPersistentes, pos }),
+        'o link voltou para a release que estava em uso');
     }
   } catch (falha) {
     if (!journal.decidido) journal.encerrar('FALHOU', { motivo: falha.codigo || falha.code || 'ERRO' });
